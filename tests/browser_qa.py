@@ -356,7 +356,25 @@ def expansion_pilot(browser):
     click(page,"#redoBouquet");assert saved(page)["stemColors"]["rose~2"]=="ivory"
     expect(page.locator('#bouquetArt [data-flower="rose~2"] [fill="#fff4db"]').first).to_be_visible()
     assert len(saved(page)["bouquet"])==12
+    assert saved(page)["foliage"]=={"classic":4,"eucalyptus":0,"fern":0,"olive":0,"ruscus":0}
+    page.locator("#foliage-classic").select_option("0")
+    for id,count in [("eucalyptus",2),("fern",3),("olive",1),("ruscus",2)]:
+        page.locator("#foliage-"+id).select_option(str(count))
+        expect(page.locator(f'#bouquetArt [data-foliage="{id}"]')).to_have_count(count)
+    expect(page.locator("#foliageTotal")).to_have_text("8 foliage sprigs")
+    page.locator("#greenery").uncheck();expect(page.locator("#bouquetArt [data-foliage]")).to_have_count(0);expect(page.locator("#foliage-fern")).to_be_disabled()
+    page.locator("#greenery").check();expect(page.locator("#bouquetArt [data-foliage]")).to_have_count(8)
+    click(page,"#undoBouquet");expect(page.locator("#bouquetArt [data-foliage]")).to_have_count(0)
+    click(page,"#redoBouquet");expect(page.locator("#bouquetArt [data-foliage]")).to_have_count(8)
+    page.locator("#wrap").select_option("lavender");page.locator("#paperStyle").select_option("gingham")
+    page.locator("#ribbon").select_option("wine");page.locator("#ribbonStyle").select_option("double");page.locator("#ribbonMaterial").select_option("lace")
+    expect(page.locator("#bouquetArt #paperPattern")).to_have_count(1);expect(page.locator("#bouquetArt #ribbonTexture")).to_have_count(1)
+    assert not saved(page)["wrapped"]
     click(page,"#wrapBouquet")
+    expect(page.locator("#bouquetArt .wrap-left path").first).to_have_attribute("fill","#c9bdd9")
+    with page.expect_download() as dl: click(page,"#svg")
+    dest=OUT/"v9-floristry.svg";dl.value.save_as(str(dest));out=dest.read_text();assert 'data-foliage="eucalyptus"' in out and 'id="ribbonTexture"' in out and 'id="paperPattern"' in out
+    page.locator("#bouquetArt").screenshot(path=str(OUT/"v9-floristry.png"),animations="disabled")
     stats=page.evaluate("""()=>{const svg=document.querySelector('#bouquetArt svg'),start=performance.now();for(let i=0;i<20;i++)GardenModel.bouquetSvg(JSON.parse(localStorage.getItem('the-garden-we-grew-v9-preview')),'QA');return {bytes:new TextEncoder().encode(svg.outerHTML).length,paths:svg.querySelectorAll('path').length,avgRenderMs:(performance.now()-start)/20}}""")
     click(page,"#png");expect(page.locator("#savedBouquetImage")).to_be_visible();page.wait_for_function("()=>document.querySelector('#savedBouquetImage').naturalWidth===1200")
     click(page,"#closeImageDialog");snapshot=saved(page)
