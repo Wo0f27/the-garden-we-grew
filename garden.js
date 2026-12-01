@@ -1,13 +1,33 @@
 /* UI controller; no third-party requests, analytics or personal data upload. */
 (function(){
 "use strict";
-const M=window.GardenModel, el=id=>document.getElementById(id), LEGACY_KEY="the-garden-we-grew-prototype-v1",KEY="the-garden-we-grew-v9-preview";
-let copy,state=M.fresh(),noticeTimer,storageOK=true;
+const M=window.GardenModel, el=id=>document.getElementById(id), LEGACY_KEY="the-garden-we-grew-prototype-v1",KEY="the-garden-we-grew-v9";
+let copy,state=M.fresh(),noticeTimer,storageOK=true,storageBlocked=false;
 let paperPreview=false,editMode=false,selectedFlower=null,drag=null,undoStack=[],redoStack=[], nurserySignature="",traySignature="",pngBusy=false;
 function clearNotice(){clearTimeout(noticeTimer);el("notice").textContent="";}
 function format(template,values){return template.replace(/\{([a-zA-Z]+)\}/g,(match,key)=>Object.hasOwn(values,key)?String(values[key]):match);}
 function tell(message){clearNotice();el("notice").textContent=message;noticeTimer=setTimeout(clearNotice,3500);}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));storageOK=true;return true;}catch{storageOK=false;tell(copy.saveFailed);return false;}}
+function persist(){
+ if(storageBlocked){tell(copy.storageReadOnly);return false;}
+ try{localStorage.setItem(KEY,JSON.stringify(state));storageOK=true;return true;}catch{storageOK=false;tell(copy.saveFailed);return false;}
+}
+function decodeGardenSave(raw){
+ if(raw===null)return null;
+ const parsed=JSON.parse(raw);
+ if(!parsed||typeof parsed!=="object"||Array.isArray(parsed)||![1,2].includes(parsed.version)||!parsed.plants||typeof parsed.plants!=="object"||Array.isArray(parsed.plants)||!Array.isArray(parsed.bouquet))throw Error("Unsupported garden save");
+ return parsed;
+}
+function loadGarden(){
+ try{
+  const current=localStorage.getItem(KEY);
+  const input=decodeGardenSave(current===null?localStorage.getItem(LEGACY_KEY):current);
+  state=M.normalize(input);
+  if(current!==JSON.stringify(state))persist();
+ }catch{
+  storageBlocked=true;storageOK=false;state=M.fresh();
+  el("storageWarning").hidden=false;
+ }
+}
 function loadCopy(){
  return new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="garden-text.js?v="+Date.now();let timeout=setTimeout(()=>{script.remove();reject(new Error("Text load timed out"));},7000);
  script.onload=()=>{clearTimeout(timeout);window.GARDEN_TEXT?resolve(window.GARDEN_TEXT):reject(new Error("Invalid text file"));};
@@ -87,8 +107,12 @@ function renderPositionControls(){
  for(const [id,disabled] of [["tiltLeft",item?.angle<=limits.minAngle],["tiltRight",item?.angle>=limits.maxAngle],["raiseFlower",item?.scale>=limits.maxScale],["lowerFlower",item?.scale<=limits.minScale],["resetFlower",!positions[selectedFlower]],["autoArrange",!Object.keys(state.placements).length&&!Object.keys(state.foliagePlacements).length&&state.arrangement==="original"]])el(id).disabled=!editable||disabled;
  el("undoBouquet").disabled=!undoStack.length;el("redoBouquet").disabled=!redoStack.length;
 }
+let previewSignature=null;
 function updatePreview(){
- const art=el("bouquetArt");art.classList.remove("wrap-sequence");const preview=paperPreview&&!state.wrapped&&!editMode&&state.bouquet.length>0;art.innerHTML=M.bouquetSvg(state,copy.brand,{workbench:true,previewWrap:preview});el("paperPreviewStatus").hidden=!preview;renderPositionControls();addHandles();
+ const art=el("bouquetArt");art.classList.remove("wrap-sequence");const preview=paperPreview&&!state.wrapped&&!editMode&&state.bouquet.length>0;
+ const signature=JSON.stringify([M.bouquetSnapshot(state),preview,copy.brand]);
+ if(editMode||signature!==previewSignature||!art.firstElementChild){art.innerHTML=M.bouquetSvg(state,copy.brand,{workbench:true,previewWrap:preview});}
+ previewSignature=editMode?null:signature;el("paperPreviewStatus").hidden=!preview;renderPositionControls();addHandles();
 }
 function cancelDrag(restore=false){
  if(!drag)return;const active=drag;drag=null;
@@ -472,7 +496,7 @@ async function start(){
  try{copy=await loadCopy();for(const id of M.species)if(!copy.flowers?.[id]||typeof copy.flowers[id].name!=="string")throw Error("Incomplete flower text");
  document.title=copy.brand;document.querySelectorAll("[data-copy]").forEach(n=>{const v=copy[n.dataset.copy];if(typeof v==="string")n.textContent=v;});
  for(const attr of ["aria-label","alt","title"]){document.querySelectorAll("[data-copy-"+attr+"]").forEach(n=>{const v=copy[n.getAttribute("data-copy-"+attr)];if(typeof v==="string")n.setAttribute(attr,v);});}
- try{const preview=localStorage.getItem(KEY);state=M.normalize(JSON.parse(preview===null?(localStorage.getItem(LEGACY_KEY)||"null"):preview));if(preview===null)persist();}catch{storageOK=false;}
+ loadGarden();
  initMaterialColors();fillOptions("paperStyle",copy.paperStyles);fillOptions("ribbonStyle",copy.ribbonStyles);fillOptions("ribbonMaterial",copy.ribbonMaterials);initAccessories();
  for(const kind of M.foliageKinds){const label=node("label","foliage-option");label.htmlFor="foliage-"+kind;label.append(node("span","",copy.foliageNames[kind]));const select=node("select","");select.id="foliage-"+kind;select.setAttribute("aria-label",copy.foliageNames[kind]);for(let i=0;i<=M.foliageLimits[kind];i++){const option=node("option","",i?String(i):copy.foliageNone);option.value=String(i);select.append(option);}label.append(select);el("foliageOptions").append(label);select.addEventListener("change",()=>bouquetChange(()=>M.setFoliage(state,kind,Number(select.value))));}
  const hero=el("heroFlowers");hero.innerHTML=M.originalSpecies.map((id,i)=>'<g transform="translate('+[54,105,139,232,270,311][i]+' '+[292,283,282,281,290,295][i]+') scale('+[.68,.58,.46,.48,.64,.72][i]+')">'+M.flowerMarkup({id,seed:M.seedFor(id),stage:4})+'</g>').join("");

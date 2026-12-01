@@ -6,18 +6,19 @@
 <meta name="theme-color" content="#f5edde">
 <title>The Garden We Grew</title>
 <link rel="stylesheet" href="styles/garden.css?v=8.9">
-<link rel="stylesheet" href="styles/scenery.css?v=9.10-atmosphere">
-<link rel="stylesheet" href="styles/greenhouse.css?v=9.10-atmosphere">
+<link rel="stylesheet" href="styles/scenery.css?v=9.11-rc">
+<link rel="stylesheet" href="styles/greenhouse.css?v=9.11-rc">
 <link rel="stylesheet" href="styles/finale.css?v=8.19">
 <link rel="stylesheet" href="styles/polish.css?v=8.2">
-<script defer src="garden-model.js?v=9.10-atmosphere"></script>
+<script defer src="garden-model.js?v=9.11-rc"></script>
 <script defer src="garden-landscape.js?v=5"></script>
 <script defer src="garden-scenes.js?v=9.5-collection"></script>
-<script defer src="garden.js?v=9.10-atmosphere"></script>
+<script defer src="garden.js?v=9.11-rc"></script>
 </head>
 <body>
-<header class="masthead" id="gardenNavbar"><button type="button" id="openAtmosphere" class="navbar-atmosphere" data-copy-aria-label="atmosphereOpen" data-copy-title="atmosphereOpen" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3.5"/><path d="M9 2V3.5M9 14.5V16M2 9H3.5M14.5 9H16M4 4L5 5M13 13L14 14M4 14L5 13M13 5L14 4M16 11Q12 19 21 20Q13 24 10 17" /></svg></button><div class="navbar-brand"><span class="monogram" aria-hidden="true">✿</span><span data-copy="brand">The Garden We Grew</span><small class="preview-mark" title="Isolated expansion storage">V9.10 preview</small></div><button type="button" id="reset" class="navbar-reset" aria-label="Start a new garden" data-copy-aria-label="reset" data-copy-title="reset" disabled><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 6.3M3 5v6h6"/></svg></button></header>
+<header class="masthead" id="gardenNavbar"><button type="button" id="openAtmosphere" class="navbar-atmosphere" data-copy-aria-label="atmosphereOpen" data-copy-title="atmosphereOpen" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3.5"/><path d="M9 2V3.5M9 14.5V16M2 9H3.5M14.5 9H16M4 4L5 5M13 13L14 14M4 14L5 13M13 5L14 4M16 11Q12 19 21 20Q13 24 10 17" /></svg></button><div class="navbar-brand"><span class="monogram" aria-hidden="true">✿</span><span data-copy="brand">The Garden We Grew</span></div><button type="button" id="reset" class="navbar-reset" aria-label="Start a new garden" data-copy-aria-label="reset" data-copy-title="reset" disabled><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 6.3M3 5v6h6"/></svg></button></header>
 <main id="app" hidden>
+<p id="storageWarning" class="storage-warning" role="alert" hidden data-copy="storageReadOnly"></p>
 <section id="gateIntro" class="intro">
 <div class="intro-copy"><p class="kicker" data-copy="eyebrow"></p><h1 data-copy="title"></h1><p class="intro-description" data-copy="intro"></p><button type="button" id="openGate" class="button primary" aria-controls="gardenPath" aria-expanded="false" data-copy="enter"></button></div>
 <div class="hero-art" aria-hidden="true">

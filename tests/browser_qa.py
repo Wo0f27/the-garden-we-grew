@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright, expect
 ROOT = Path(__file__).resolve().parents[1]
 OUT = Path(os.environ.get("GARDEN_QA_OUTPUT", tempfile.mkdtemp(prefix="garden-qa-")))
 OUT.mkdir(parents=True, exist_ok=True)
-KEY = "the-garden-we-grew-v9-preview"
+KEY = "the-garden-we-grew-v9"
 LEGACY_KEY = "the-garden-we-grew-prototype-v1"
 PEACH_GIF = "https://media.tenor.com/ZQ7fGn4s3YwAAAAj/peach-goma-paw-paw.gif"
 PEACH_FIXTURE = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
@@ -63,7 +63,7 @@ def journey(browser,name,width,height,mobile=False,reduce="reduce"):
     page.route(PEACH_GIF,lambda route:route.fulfill(status=200,content_type="image/gif",body=PEACH_FIXTURE))
     page.goto(url,wait_until="networkidle")
     expect(page.locator("#app")).to_be_visible()
-    expect(page.locator(".preview-mark")).to_have_text("V9.10 preview")
+    expect(page.locator(".preview-mark")).to_have_count(0)
     expect(page.locator("select[data-color-id],select#wrap,select#ribbon")).to_have_count(0)
     expect(page.locator(".edition")).to_have_count(0)
     expect(page.locator("#app footer")).to_have_count(0)
@@ -475,7 +475,7 @@ def expansion_pilot(browser):
     dest=OUT/"v9-floristry.svg";dl.value.save_as(str(dest));out=dest.read_text();assert 'data-foliage="eucalyptus"' in out and 'id="ribbonTexture"' in out and 'id="paperPattern"' in out and 'data-foliage-instance' not in out and 'position-handles' not in out
     assert 'class="bouquet-message-card"' in out and '&amp;' in out and '&lt;love&gt;' in out and 'class="bouquet-pearl-accents"' in out
     page.locator("#bouquetArt").screenshot(path=str(OUT/"v9-floristry.png"),animations="disabled")
-    stats=page.evaluate("""()=>{const svg=document.querySelector('#bouquetArt svg'),start=performance.now();for(let i=0;i<20;i++)GardenModel.bouquetSvg(JSON.parse(localStorage.getItem('the-garden-we-grew-v9-preview')),'QA');return {bytes:new TextEncoder().encode(svg.outerHTML).length,paths:svg.querySelectorAll('path').length,avgRenderMs:(performance.now()-start)/20}}""")
+    stats=page.evaluate("""()=>{const svg=document.querySelector('#bouquetArt svg'),start=performance.now();for(let i=0;i<20;i++)GardenModel.bouquetSvg(JSON.parse(localStorage.getItem('the-garden-we-grew-v9')),'QA');return {bytes:new TextEncoder().encode(svg.outerHTML).length,paths:svg.querySelectorAll('path').length,avgRenderMs:(performance.now()-start)/20}}""")
     click(page,"#png");expect(page.locator("#savedBouquetImage")).to_be_visible();page.wait_for_function("()=>document.querySelector('#savedBouquetImage').naturalWidth===1200")
     click(page,"#closeImageDialog")
     click(page,"#openCollection")
@@ -560,7 +560,7 @@ def gallery_review(browser):
     page=context.new_page()
     page.goto(url,wait_until="networkidle")
     expect(page.locator("#app")).to_be_visible()
-    page.evaluate("""()=>{const M=GardenModel,s=M.fresh();M.plant(s,'rose');for(let i=0;i<4;i++)M.water(s,'rose');M.add(s,'rose');M.setWrapped(s,true);for(let i=1;i<=7;i++)M.saveCollection(s,'Bouquet '+i);localStorage.setItem('the-garden-we-grew-v9-preview',JSON.stringify(s));}""")
+    page.evaluate("""()=>{const M=GardenModel,s=M.fresh();M.plant(s,'rose');for(let i=0;i<4;i++)M.water(s,'rose');M.add(s,'rose');M.setWrapped(s,true);for(let i=1;i<=7;i++)M.saveCollection(s,'Bouquet '+i);localStorage.setItem('the-garden-we-grew-v9',JSON.stringify(s));}""")
     page.reload(wait_until="networkidle");expect(page.locator("#app")).to_be_visible()
     click(page,"#openGate");go(page,"gardenPath","nursery");go(page,"nursery","glassEntrance");click(page,"#glassDoor")
     studio(page,"keepsakes")
@@ -630,6 +630,44 @@ def atmosphere_review(browser):
     context.close()
     print("V9.10 atmosphere: five time settings, three weather states, decorations, persistence, reduced motion, original reset and export isolation PASS.",flush=True)
 
+def release_storage_review(browser):
+    for raw in ["{bad json", '{"version":99,"plants":{},"bouquet":[]}', '{"version":2,"plants":null,"bouquet":[]}']:
+        context=browser.new_context(reduced_motion="reduce")
+        page=context.new_page()
+        page.add_init_script("""(()=>{const key=%s;localStorage.setItem(key,%s)})()"""%(json.dumps(KEY),json.dumps(raw)))
+        page.goto(url,wait_until="networkidle");expect(page.locator("#app")).to_be_visible()
+        expect(page.locator("#storageWarning")).to_be_visible()
+        click(page,"#openGate");go(page,"gardenPath","nursery");plant(page,"rose",0)
+        assert page.evaluate("(key)=>localStorage.getItem(key)",KEY)==raw
+        page.once("dialog",lambda d:d.accept());click(page,"#reset")
+        assert page.evaluate("(key)=>localStorage.getItem(key)",KEY)==raw
+        context.close()
+    print("V9.11 corrupt/future save preservation PASS.",flush=True)
+
+def production_migration_review(browser):
+    context=browser.new_context(reduced_motion="reduce")
+    page=context.new_page()
+    old={"version":1,"plants":{id:{"id":id,"stage":4} for id in SPECIES},"bouquet":["rose","rose~2","tulip"],"wrap":"blush","ribbon":"gold","paperStyle":"botanical","wrapped":True,"placements":{"rose~2":{"angle":8,"scale":1.32}}}
+    old_raw=json.dumps(old,separators=(",",":"))
+    preview_raw='{"version":2,"plants":{},"bouquet":[],"sentinel":"preview-only"}'
+    page.add_init_script("""(()=>{const old=%s,preview=%s;const get=Storage.prototype.getItem,set=Storage.prototype.setItem;if(get.call(localStorage,old)===null)set.call(localStorage,old,%s);if(get.call(localStorage,preview)===null)set.call(localStorage,preview,%s);window.qaPreviewAccess=0;window.qaLegacyWrites=0;Storage.prototype.getItem=function(k){if(k===preview)window.qaPreviewAccess++;return get.call(this,k)};Storage.prototype.setItem=function(k,v){if(k===preview)window.qaPreviewAccess++;if(k===old)window.qaLegacyWrites++;return set.call(this,k,v)};})()"""%(json.dumps(LEGACY_KEY),json.dumps("the-garden-we-grew-v9-preview"),json.dumps(old_raw),json.dumps(preview_raw)))
+    page.goto(url,wait_until="networkidle");expect(page.locator("#app")).to_be_visible()
+    migrated=saved(page)
+    assert migrated["version"]==2 and migrated["bouquet"]==old["bouquet"] and migrated["placements"]==old["placements"] and migrated["wrap"]=="blush"
+    assert all(migrated["plants"][id]["stage"]==4 for id in SPECIES)
+    expect(page.locator("#openLetter")).to_be_enabled()
+    assert page.evaluate("()=>[qaPreviewAccess,qaLegacyWrites]")==[0,0]
+    assert page.evaluate("(k)=>localStorage.getItem(k)",LEGACY_KEY)==old_raw
+    page.once("dialog",lambda d:d.accept());click(page,"#reset")
+    assert saved(page)["plants"]=={}
+    page.reload(wait_until="networkidle");expect(page.locator("#app")).to_be_visible()
+    assert saved(page)["plants"]=={} and saved(page)["bouquet"]==[]
+    assert page.evaluate("()=>[qaPreviewAccess,qaLegacyWrites]")==[0,0]
+    assert page.evaluate("(k)=>localStorage.getItem(k)",LEGACY_KEY)==old_raw
+    assert page.evaluate("(k)=>localStorage.getItem(k)","the-garden-we-grew-v9-preview")==preview_raw
+    context.close()
+    print("Production V1 copy-forward, byte-exact rollback source, preview isolation, no reset resurrection PASS.",flush=True)
+
 try:
     with sync_playwright() as p:
         chrome=os.environ.get("GARDEN_QA_CHROME")
@@ -643,6 +681,8 @@ try:
         structure_review(browser)
         gallery_review(browser)
         atmosphere_review(browser)
+        release_storage_review(browser)
+        production_migration_review(browser)
         browser.close()
     print("Browser QA PASS; screenshots and exports:",OUT,flush=True)
 finally:

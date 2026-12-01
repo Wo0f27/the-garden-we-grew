@@ -1,0 +1,15 @@
+# V9.11 — Final polish and production release review
+
+Owner authorized review only. V9.10 original expansion and hosted QA passed (five Chromium journeys, 0 page errors; decorated sample 231,848 SVG bytes, 807 paths, mean model-generation 0.31 ms, not real paint latency). User confirmed V9.10 works well. V9.11 skips identical non-editing SVG workbench rebuilds, retains full repaint for manual pointer editing, adds persistent unreadable-save warning and blocks persistence for malformed/unsupported saves (raw data untouched even after reset). Existing runtime model and original text unchanged; no new runtime dependencies. 3871 in-process assertions including 30 authentic V8-model generated migration scenarios, 205 unique HTML IDs. New Chromium regression covers corrupt/future saves; production candidate also exercises true copy-forward, byte-exact V1 retention, preview isolation and reset non-resurrection. Firefox/WebKit focused CI smoke on candidate; no claim of real Safari/iPhone/Android native save. Latest CI pending.
+
+## Production migration and release gate
+Pinned V8 main: 6245f712d34ed96200ab8f7ad47643395b710a79. Candidate branch v9-release-candidate is not Pages source. Production candidate reads/writes `the-garden-we-grew-v9` only; when absent, reads valid `the-garden-we-grew-prototype-v1` and normalizes into V2. Never writes or deletes legacy key. Never reads preview key; preview stays isolated. Existing V9 takes precedence; malformed data blocks writes rather than silently overwriting. Atmosphere separate per runtime key. No automatic preview-to-production transfer. New V9 changes will not appear in V8 after rollback; V9 key remains for subsequent upgrade. Browser-wide clearing can erase both keys. No actual user save inspected. Old flower growth, placements, original letter gate retained; improved wrapped geometry intentionally changes visuals.
+
+## Release checklist (manual/approval gates)
+1. Verify candidate Chromium and cross-engine results and hosted preview QA; inspect actual phone PNG gallery saving and physical-device UI. Latest results not yet asserted. Remote Peach GIF remains mocked by standard QA, external CDN not independently verified.
+2. Owner explicitly approves production deployment; recheck main at pinned SHA and candidate head unchanged. No deployment under review authorization.
+3. Fast-forward main to verified candidate only with expected-SHA lease; verify Pages build and published version. Keep original production commit pinned. No changes to preview repository's Pages settings.
+4. Rollback if needed by creating a new commit on main with exact V8 tree and current main as parent, then update main non-forced with expected SHA. Verify V8 Pages deploy; don't erase storage. This restores legacy V1 state as of upgrade, not V9 updates. V9 key retained. No rollback performed now.
+
+## Remaining review
+Physical Android/iOS native share/save, aesthetics on actual devices, real CDN, latest candidate tests. Performance optimization intentionally conservative, no device latency guarantee. No production release or migration of actual user data performed.

@@ -329,6 +329,8 @@ window.GARDEN_TEXT = {
   atmosphereSaved: "Atmosphere saved on this device.",
   atmosphereUnsaved: "Atmosphere changed, but this device could not save the preference.",
 
+  storageReadOnly: "Your saved garden could not be read. It has been left untouched. Changes in this session cannot be saved. Reload to try again.",
+
   // =====================================================================
   // 12 · ACCESSIBILITY DESCRIPTIONS (normally leave these alone)
   // =====================================================================

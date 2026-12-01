@@ -76,3 +76,7 @@ The SVG reserves vertical room for the open flap and fully extracted insert. Sep
 
 ## Phone-friendly bouquet saving (8.20)
 Desktop retains its direct PNG download. Mobile/touch-primary browsers now open a local keepsake preview containing a real full-resolution 1200×1320 PNG image, long-press saving instructions, a user-tapped PNG download link and native file sharing where the browser supports it. SVG decoding uses a self-contained data URL and canvas.toDataURL rather than a blob-image URL followed by an async programmatic click on mobile. If PNG conversion fails, the same preview offers the original SVG. Mobile in-app browsers may still prohibit long-press/download/share; opening the same garden in the system browser is the fallback. All data is generated locally, no uploads. Browser regression verifies mobile PNG display, direct download and mocked native file-share payload, desktop download, dimensions and signature. No personal wording changed; only new export UI labels were appended. Physical phone/browser confirmation remains pending.
+
+
+## Version 9 release candidate
+See [release review](docs/V9-11-RELEASE.md). This branch is not deployed; production Pages continues to serve main until owner approval. The production runtime uses `the-garden-we-grew-v9`, copies valid V1 only when that key is absent, never writes V1 or reads preview saves. Rollback restores the old runtime and its untouched V1 state, not new V9 progress.
