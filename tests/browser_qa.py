@@ -56,7 +56,7 @@ def journey(browser,name,width,height,mobile=False,reduce="reduce"):
     page.route(PEACH_GIF,lambda route:route.fulfill(status=200,content_type="image/gif",body=PEACH_FIXTURE))
     page.goto(url,wait_until="networkidle")
     expect(page.locator("#app")).to_be_visible()
-    expect(page.locator(".preview-mark")).to_have_text("V9.7 preview")
+    expect(page.locator(".preview-mark")).to_have_text("V9.8 preview")
     expect(page.locator("select[data-color-id],select#wrap,select#ribbon")).to_have_count(0)
     expect(page.locator(".edition")).to_have_count(0)
     expect(page.locator("#app footer")).to_have_count(0)
@@ -417,8 +417,30 @@ def expansion_pilot(browser):
     click(page,"#wrapBouquet")
     expect(page.locator("#bouquetArt .bouquet-heads [data-flower]")).to_have_count(12)
     expect(page.locator("#bouquetArt .bouquet-interior")).to_have_attribute("clip-path","url(#bouquetMouth)")
+    page.locator("#accessoryCard").select_option("blush")
+    page.locator("#accessoryCardText").fill("For you & <love>")
+    page.locator("#accessoryTag").select_option("sage")
+    page.locator("#accessoryTagText").fill("Always")
+    page.locator("#accessoryTrim").select_option("ivory")
+    page.locator("#accessoryPearls").select_option("5")
+    page.locator("#accessoryFillers").select_option("berries")
+    page.locator("#accessoryFillerCount").select_option("4")
+    assert saved(page)["accessories"]["card"]=="none"
+    click(page,"#applyAccessories")
+    assert saved(page)["accessories"]=={"card":"blush","cardText":"For you & <love>","tag":"sage","tagText":"Always","trim":"ivory","pearls":5,"fillers":"berries","fillerCount":4}
+    for part in ["bouquet-message-card","bouquet-gift-tag","bouquet-lace-trim","bouquet-pearl-accents","bouquet-ornamental-fillers"]:
+        expect(page.locator("#bouquetArt ."+part)).to_be_visible()
+    expect(page.locator('#bouquetArt [data-ornament="berries"]')).to_have_count(4)
+    expect(page.locator("#bouquetArt .bouquet-message-card text").first).to_contain_text("For you")
+    click(page,"#undoBouquet");expect(page.locator("#bouquetArt .bouquet-message-card")).to_have_count(0)
+    click(page,"#redoBouquet");expect(page.locator("#bouquetArt .bouquet-message-card")).to_be_visible()
+    click(page,"#clearAccessories");assert saved(page)["accessories"]["card"]=="none"
+    click(page,"#undoBouquet");assert saved(page)["accessories"]["card"]=="blush"
+    fit(page)
+    page.locator("#bouquetArt").screenshot(path=str(OUT/"v9-accessories.png"),animations="disabled")
     with page.expect_download() as dl: click(page,"#svg")
     dest=OUT/"v9-floristry.svg";dl.value.save_as(str(dest));out=dest.read_text();assert 'data-foliage="eucalyptus"' in out and 'id="ribbonTexture"' in out and 'id="paperPattern"' in out and 'data-foliage-instance' not in out and 'position-handles' not in out
+    assert 'class="bouquet-message-card"' in out and '&amp;' in out and '&lt;love&gt;' in out and 'class="bouquet-pearl-accents"' in out
     page.locator("#bouquetArt").screenshot(path=str(OUT/"v9-floristry.png"),animations="disabled")
     stats=page.evaluate("""()=>{const svg=document.querySelector('#bouquetArt svg'),start=performance.now();for(let i=0;i<20;i++)GardenModel.bouquetSvg(JSON.parse(localStorage.getItem('the-garden-we-grew-v9-preview')),'QA');return {bytes:new TextEncoder().encode(svg.outerHTML).length,paths:svg.querySelectorAll('path').length,avgRenderMs:(performance.now()-start)/20}}""")
     click(page,"#png");expect(page.locator("#savedBouquetImage")).to_be_visible();page.wait_for_function("()=>document.querySelector('#savedBouquetImage').naturalWidth===1200")

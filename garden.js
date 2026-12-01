@@ -156,7 +156,7 @@ function render(focus){
  el("wrapStatus").textContent=!state.bouquet.length?copy.wrapEmpty:state.wrapped?copy.wrapReady:copy.wrapWaiting;
  el("bouquetCount").textContent=state.bouquet.length?format(copy.bouquetCount,{count:state.bouquet.length,max:M.MAX_STEMS}):copy.emptyBouquet;
  el("openCollection").textContent=format(copy.collectionOpenCount,{count:state.collection.length});
- syncMaterialColors();el("greenery").checked=state.greenery;el("svg").disabled=!state.bouquet.length;el("png").disabled=pngBusy||!state.bouquet.length;
+ syncMaterialColors();syncAccessories();el("greenery").checked=state.greenery;el("svg").disabled=!state.bouquet.length;el("png").disabled=pngBusy||!state.bouquet.length;
  if(focus?.id){const scope=focus.scope?el(focus.scope):root,list=[...scope.querySelectorAll("button[data-id]")],target=list.find(b=>b.dataset.id===focus.id&&b.dataset.action===focus.action&&!b.disabled)||list.find(b=>b.dataset.id===focus.id&&!b.disabled)||list.find(b=>!b.disabled);(target||(focus.scope==="flowerTray"?el("positionFlower"):null))?.focus({preventScroll:true});}
 }
 function swatch(value,label,hex,selected,context){
@@ -296,9 +296,44 @@ function initCollection(){
  el("collectionRename").addEventListener("click",()=>collectionChange(()=>M.renameCollection(state,collectionSelection,el("collectionName").value),copy.collectionRenamed));
  el("collectionDuplicate").addEventListener("click",()=>{const entry=selectedCollection();if(!entry)return;const suffix=copy.collectionCopySuffix;const name=Array.from(entry.name).slice(0,Math.max(1,M.MAX_BOUQUET_NAME-Array.from(suffix).length)).join("")+suffix;collectionChange(()=>M.duplicateCollection(state,entry.id,name),copy.collectionDuplicated);});
  el("collectionDelete").addEventListener("click",()=>{const entry=selectedCollection();if(entry&&confirm(copy.collectionDeleteConfirm))collectionChange(()=>M.removeCollection(state,entry.id),copy.collectionDeleted);});
- el("collectionRestore").addEventListener("click",()=>{if(!M.canRestoreCollection(state,collectionSelection)||!confirm(copy.collectionRestoreConfirm))return;paperPreview=false;editMode=false;positionScope="flowers";selectedFlower=null;bouquetChange(()=>M.restoreCollection(state,collectionSelection));dialog.close();tell(copy.collectionRestored);});
+ el("collectionRestore").addEventListener("click",()=>{if(!M.canRestoreCollection(state,collectionSelection)||!confirm(copy.collectionRestoreConfirm))return;paperPreview=false;editMode=false;positionScope="flowers";selectedFlower=null;bouquetChange(()=>M.restoreCollection(state,collectionSelection));syncAccessories(true);dialog.close();tell(copy.collectionRestored);});
  el("collectionPng").addEventListener("click",()=>{const entry=selectedCollection();if(entry)savePng(M.collectionState(entry.snapshot),"garden-bouquet-"+entry.id);});
  el("collectionSvg").addEventListener("click",()=>{const entry=selectedCollection();if(entry)saveSvg(M.collectionState(entry.snapshot),"garden-bouquet-"+entry.id);});
+}
+// Apply text and accessory choices as one undoable action; drafts stay out of exports.
+let accessorySignature=null;
+const accessoryFields={card:"accessoryCard",cardText:"accessoryCardText",tag:"accessoryTag",tagText:"accessoryTagText",trim:"accessoryTrim",pearls:"accessoryPearls",fillers:"accessoryFillers",fillerCount:"accessoryFillerCount"};
+function readAccessories(){
+ const v=Object.fromEntries(Object.entries(accessoryFields).map(([key,id])=>[key,el(id).value]));v.pearls=Number(v.pearls);v.fillerCount=Number(v.fillerCount);return M.normalizeAccessories(v);
+}
+function accessoryAvailability(){
+ const available=state.bouquet.length>0;el("accessories").disabled=!available;
+ el("accessoryCardText").disabled=!available||el("accessoryCard").value==="none";
+ el("accessoryTagText").disabled=!available||el("accessoryTag").value==="none";
+ el("accessoryFillerCount").disabled=!available||el("accessoryFillers").value==="none";
+}
+function syncAccessories(force=false){
+ const current=M.normalizeAccessories(state.accessories),signature=JSON.stringify(current);
+ if(force||signature!==accessorySignature||!state.bouquet.length){
+  for(const [key,id] of Object.entries(accessoryFields))el(id).value=String(key==="fillerCount"?current[key]||1:current[key]);
+  accessorySignature=signature;el("accessoryStatus").textContent=state.bouquet.length?copy.accessoryReady:copy.accessoryEmpty;
+ }
+ accessoryAvailability();
+}
+function initAccessories(){
+ for(const [id,values] of [["accessoryCard",copy.accessoryCards],["accessoryTag",copy.accessoryTags],["accessoryTrim",copy.accessoryTrims],["accessoryPearls",copy.accessoryPearlCounts],["accessoryFillers",copy.accessoryFillerKinds],["accessoryFillerCount",copy.accessoryFillerCounts]])fillOptions(id,values);
+ el("accessories").addEventListener("input",()=>{accessoryAvailability();el("accessoryStatus").textContent=copy.accessoryPending;});
+ el("accessories").addEventListener("change",()=>{accessoryAvailability();el("accessoryStatus").textContent=copy.accessoryPending;});
+ el("applyAccessories").addEventListener("click",()=>{
+  if(!state.bouquet.length)return;const next=readAccessories();
+  if(!state.wrapped&&!editMode&&(next.card!=="none"||next.tag!=="none"||next.trim!=="none"||next.pearls))paperPreview=true;
+  if(!bouquetChange(()=>M.setAccessories(state,next)))updatePreview();
+  syncAccessories(true);el("accessoryStatus").textContent=copy.accessoryApplied;
+ });
+ el("clearAccessories").addEventListener("click",()=>{
+  if(!state.bouquet.length)return;
+  bouquetChange(()=>M.setAccessories(state,M.freshAccessories()));syncAccessories(true);el("accessoryStatus").textContent=copy.accessoryCleared;
+ });
 }
 function fillOptions(id,options){for(const [value,label] of Object.entries(options)){const o=node("option","",label);o.value=value;el(id).append(o);}}
 async function start(){
@@ -306,7 +341,7 @@ async function start(){
  document.title=copy.brand;document.querySelectorAll("[data-copy]").forEach(n=>{const v=copy[n.dataset.copy];if(typeof v==="string")n.textContent=v;});
  for(const attr of ["aria-label","alt","title"]){document.querySelectorAll("[data-copy-"+attr+"]").forEach(n=>{const v=copy[n.getAttribute("data-copy-"+attr)];if(typeof v==="string")n.setAttribute(attr,v);});}
  try{const preview=localStorage.getItem(KEY);state=M.normalize(JSON.parse(preview===null?(localStorage.getItem(LEGACY_KEY)||"null"):preview));if(preview===null)persist();}catch{storageOK=false;}
- initMaterialColors();fillOptions("paperStyle",copy.paperStyles);fillOptions("ribbonStyle",copy.ribbonStyles);fillOptions("ribbonMaterial",copy.ribbonMaterials);
+ initMaterialColors();fillOptions("paperStyle",copy.paperStyles);fillOptions("ribbonStyle",copy.ribbonStyles);fillOptions("ribbonMaterial",copy.ribbonMaterials);initAccessories();
  for(const kind of M.foliageKinds){const label=node("label","foliage-option");label.htmlFor="foliage-"+kind;label.append(node("span","",copy.foliageNames[kind]));const select=node("select","");select.id="foliage-"+kind;select.setAttribute("aria-label",copy.foliageNames[kind]);for(let i=0;i<=M.foliageLimits[kind];i++){const option=node("option","",i?String(i):copy.foliageNone);option.value=String(i);select.append(option);}label.append(select);el("foliageOptions").append(label);select.addEventListener("change",()=>bouquetChange(()=>M.setFoliage(state,kind,Number(select.value))));}
  const hero=el("heroFlowers");hero.innerHTML=M.originalSpecies.map((id,i)=>'<g transform="translate('+[54,105,139,232,270,311][i]+' '+[292,283,282,281,290,295][i]+') scale('+[.68,.58,.46,.48,.64,.72][i]+')">'+M.flowerMarkup({id,seed:M.seedFor(id),stage:4})+'</g>').join("");
  const room=el("workroomFlowers");room.innerHTML=M.originalSpecies.map((id,i)=>'<g transform="translate('+[74,145,214,526,595,667][i]+' 159) scale(.66)">'+M.flowerMarkup({id,seed:M.seedFor(id),stage:4})+'</g>').join("");
@@ -330,7 +365,7 @@ async function start(){
  el("closeImageDialog").addEventListener("click",()=>el("saveImageDialog").close());
  el("saveImageDialog").addEventListener("close",closeSaveDialog);
  initCollection();
- el("reset").addEventListener("click",()=>{if(!confirm(copy.collectionResetConfirm))return;cancelDrag();undoStack=[];redoStack=[];paperPreview=false;editMode=false;selectedFlower=null;const collection=state.collection;state=M.fresh();state.collection=collection;persist();render();tell(copy.resetDone);});
+ el("reset").addEventListener("click",()=>{if(!confirm(copy.collectionResetConfirm))return;cancelDrag();undoStack=[];redoStack=[];paperPreview=false;editMode=false;selectedFlower=null;const collection=state.collection;state=M.fresh();state.collection=collection;persist();render();syncAccessories(true);tell(copy.resetDone);});
  if(window.GardenScenes)window.GardenScenes.init(copy);
  el("openLetter").addEventListener("click",clearNotice);
  render();el("loading").hidden=true;el("app").hidden=false;el("reset").disabled=false;if(!storageOK)tell(copy.storageUnavailable);

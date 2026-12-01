@@ -265,6 +265,31 @@ window.GARDEN_TEXT = {
   collectionGrowFirst: "Grow the required flowers again before restoring. You can still view or export this bouquet.",
   collectionResetConfirm: "Clear the growing flowers and current bouquet? Your saved bouquet collection will be kept.",
 
+  // V9.8 · OPTIONAL BOUQUET ACCESSORIES
+  accessoryTitle: "Finishing touches",
+  accessoryIntro: "Add a little note, trim, pearls or ornamental stems. Apply your selections together. Cards, tags, lace and pearls appear on wrapped bouquets; fillers also appear without paper.",
+  accessoryCardLabel: "Message card",
+  accessoryCardTextLabel: "Card message (up to 48 characters)",
+  accessoryTagLabel: "Gift tag",
+  accessoryTagTextLabel: "Tag message (up to 24 characters)",
+  accessoryTrimLabel: "Lace edging",
+  accessoryPearlsLabel: "Pearl accents",
+  accessoryFillersLabel: "Ornamental filler",
+  accessoryFillerCountLabel: "Number of filler sprigs",
+  accessoryApply: "Apply finishing touches",
+  accessoryClear: "Remove accessories",
+  accessoryApplied: "Finishing touches applied.",
+  accessoryCleared: "Accessories removed.",
+  accessoryPending: "Apply your changes to preview and save them.",
+  accessoryReady: "Your finishing touches are saved with this arrangement.",
+  accessoryEmpty: "Add a flower before decorating your bouquet.",
+  accessoryCards: {none:"None",ivory:"Ivory stationery",blush:"Blush stationery",kraft:"Kraft stationery"},
+  accessoryTags: {none:"None",ivory:"Ivory tag",sage:"Sage tag",kraft:"Kraft tag"},
+  accessoryTrims: {none:"None",ivory:"Ivory scalloped lace",gold:"Gold scalloped lace"},
+  accessoryPearlCounts: {"0":"None","3":"Three pearls","5":"Five pearls"},
+  accessoryFillerKinds: {none:"None",wheat:"Dried wheat",berries:"Blush berries",goldtwig:"Golden twigs"},
+  accessoryFillerCounts: {"1":"1 sprig","2":"2 sprigs","3":"3 sprigs","4":"4 sprigs"},
+
   // =====================================================================
   // 12 · ACCESSIBILITY DESCRIPTIONS (normally leave these alone)
   // =====================================================================

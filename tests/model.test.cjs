@@ -133,3 +133,24 @@ console.log("Prototype 07 position bounds, exact head inverse, migration, export
  const single=M.fresh();M.plant(single,"rose");for(let i=0;i<4;i++)M.water(single,"rose");M.add(single,"rose");for(const style of M.arrangementStyles){M.setArrangement(single,style);M.setWrapped(single,true);assert.ok(M.bouquetSvg(single,"QA").includes('class="bouquet-heads"'));}
  console.log("V9.7 nine shape presets, wrapped crown and interior clipping, collection and single stem PASS.");
 }
+
+// V9.8: optional accessories, bounded text, safe SVG, wrapping isolation and saved collection.
+{
+ const s=M.fresh(),blank=M.freshAccessories();assert.deepEqual(s.accessories,blank);assert.equal(M.setAccessories(s,{card:"ivory"}),false);
+ for(const id of ["rose","lily","lavender"]){M.plant(s,id);for(let i=0;i<4;i++)M.water(s,id);M.add(s,id);}
+ const legacy=JSON.parse(JSON.stringify(s));delete legacy.accessories;assert.deepEqual(M.normalize(legacy).accessories,blank);
+ const before=M.bouquetSnapshot(s),base=M.bouquetSvg(s,"QA");
+ const decorated={card:"blush",cardText:"For you & <love>",tag:"sage",tagText:"Always",trim:"ivory",pearls:5,fillers:"berries",fillerCount:4};
+ assert.equal(M.setAccessories(s,decorated),true);assert.deepEqual(s.accessories,decorated);assert.equal(M.setAccessories(s,decorated),false);
+ const free=M.bouquetSvg(s,"QA");assert.ok(free.includes('class="bouquet-ornamental-fillers"')&&!free.includes('class="bouquet-message-card"'));
+ const preview=M.bouquetSvg(s,"QA",{workbench:true,previewWrap:true});assert.ok(preview.includes('class="bouquet-message-card"')&&preview.includes('class="bouquet-gift-tag"'));assert.equal(s.wrapped,false);
+ M.setWrapped(s,true);const wrapped=M.bouquetSvg(s,"QA");for(const name of ["bouquet-message-card","bouquet-gift-tag","bouquet-pearl-accents","bouquet-lace-trim","bouquet-ornamental-fillers"])assert.ok(wrapped.includes('class="'+name+'"'));
+ assert.ok(wrapped.includes("For you &amp; &lt;love&gt;")||wrapped.includes("&lt;love&gt;"));assert.ok(!wrapped.includes("<love>"));
+ assert.ok(wrapped.indexOf('class="bouquet-ornamental-fillers"')<wrapped.indexOf('class="wrap-left"'));assert.ok(wrapped.indexOf('class="bouquet-lace-trim"')<wrapped.indexOf('class="bouquet-heads"'));assert.ok(wrapped.indexOf('class="bouquet-gift-tag"')>wrapped.indexOf('class="wrap-tie"'));
+ const snap=M.bouquetSnapshot(s);assert.equal(M.saveCollection(s,"Decorated"),"b1");assert.deepEqual(M.bouquetSnapshot(M.collectionState(s.collection[0].snapshot)),snap);assert.equal(M.bouquetSvg(M.collectionState(s.collection[0].snapshot),"QA"),wrapped);
+ M.restoreBouquet(s,before);assert.deepEqual(s.accessories,blank);assert.equal(M.bouquetSvg(s,"QA"),base);assert.equal(M.restoreCollection(s,"b1"),true);assert.deepEqual(s.accessories,decorated);
+ const dirty=M.normalizeAccessories({card:"__proto__",tag:"fake",trim:"bad",pearls:999,fillers:"wheat",fillerCount:999,cardText:"a".repeat(100),tagText:"<script>&"+"\ud800"+"\u0001"});
+ assert.equal(dirty.card,"none");assert.equal(dirty.tag,"none");assert.equal(dirty.trim,"none");assert.equal(dirty.pearls,0);assert.equal(dirty.fillerCount,4);assert.equal(dirty.cardText.length,48);assert.equal(dirty.tagText,"<script>&");assert.ok(!/NaN|Infinity|undefined/.test(M.bouquetSvg(s,"QA")));assert.deepEqual(M.normalize(JSON.parse(JSON.stringify(s))),s);
+ const arts=new Set();for(const style of M.arrangementStyles){M.setArrangement(s,style);for(const fillers of M.accessoryChoices.fillers){for(const trim of M.accessoryChoices.trim){M.setAccessories(s,{...decorated,fillers,trim,fillerCount:4});M.setWrapped(s,true);const a=M.bouquetSvg(s,"QA");assert.ok(!/NaN|Infinity|undefined|--[0-9]/.test(a));assert.ok(a.includes('class="bouquet-message-card"'));arts.add(a);}}}assert.equal(arts.size,108);
+ console.log("V9.8 accessories, 108 wrapped combinations, safe text, history and collection PASS.");
+}
