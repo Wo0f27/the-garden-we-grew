@@ -108,3 +108,6 @@
 
 /* V9.12.3: compact viewport geometry guard. */
 @media(max-width:750px){.studio-shell .workbench-status p{margin:0;min-height:0}.studio-shell .workbench-actions{align-self:center}.studio-shell .live-workbench .florist-room{min-height:0}}
+
+/* V9.13.1: distinguish file exports from an editable collection save. */
+#studio-keepsakes .button-row #saveBouquetDirect{flex:1 1 100%;min-height:44px;font-weight:600;background:#e2e9d9;border-color:#648168;color:#36583b}#studio-keepsakes .button-row #saveBouquetDirect:disabled{opacity:.5}#studio-keepsakes .button-row #png,#studio-keepsakes .button-row #svg{min-height:44px}#directSaveStatus{color:var(--forest);font-weight:600}.direct-save-dialog{width:min(92vw,420px);box-sizing:border-box}.direct-save-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.direct-save-actions button{min-height:44px;white-space:normal}.direct-save-dialog #saveBouquetDialogStatus{min-height:1.2em;color:var(--forest)}

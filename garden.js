@@ -293,7 +293,7 @@ function render(focus){
  el("wrapStatus").textContent=!state.bouquet.length?copy.wrapEmpty:state.wrapped?copy.wrapReady:copy.wrapWaiting;
  el("bouquetCount").textContent=state.bouquet.length?format(copy.bouquetCount,{count:state.bouquet.length,max:M.MAX_STEMS}):copy.emptyBouquet;
  el("openCollection").textContent=format(copy.collectionOpenCount,{count:state.collection.length});
- syncMaterialColors();syncAccessories();el("greenery").checked=state.greenery;el("svg").disabled=!state.bouquet.length;el("png").disabled=pngBusy||!state.bouquet.length;el("inspectBouquet").disabled=!state.bouquet.length;syncVisuals();
+ syncMaterialColors();syncAccessories();el("greenery").checked=state.greenery;el("svg").disabled=!state.bouquet.length;el("png").disabled=pngBusy||!state.bouquet.length;el("inspectBouquet").disabled=!state.bouquet.length;syncDirectSave();el("directSaveStatus").hidden=true;syncVisuals();
  if(focus?.id){const scope=focus.scope?el(focus.scope):root,list=[...scope.querySelectorAll("button[data-id]")].filter(b=>!b.closest("[hidden]")),target=list.find(b=>b.dataset.id===focus.id&&b.dataset.action===focus.action&&!b.disabled)||list.find(b=>b.dataset.id===focus.id&&!b.disabled)||list.find(b=>!b.disabled);(target||(focus.scope==="flowerTray"?el("positionFlower"):null))?.focus({preventScroll:true});}
 }
 function swatch(value,label,hex,selected,context){
@@ -435,12 +435,16 @@ function renderCollection(){
  el("collectionRestore").disabled=!selected||!M.canRestoreCollection(state,collectionSelection);
  el("collectionRestoreHint").textContent=selected&&!M.canRestoreCollection(state,collectionSelection)?copy.collectionGrowFirst:"";
 }
-function collectionChange(change,success){
+function syncDirectSave(){
+ el("saveBouquetDirect").disabled=!state.bouquet.length||state.collection.length>=M.MAX_COLLECTION;
+ el("directSaveHint").textContent=state.collection.length>=M.MAX_COLLECTION?copy.saveBouquetFull:copy.saveBouquetHint;
+}
+function collectionChange(change,success,status=collectionStatus){
  const before=JSON.parse(JSON.stringify(state.collection)),previous=collectionSelection,result=change();
- if(!result){collectionStatus(copy.collectionInvalid);return;}
+ if(!result){status(copy.collectionInvalid);return false;}
  if(typeof result==="string")collectionSelection=result;
- if(!persist()){state.collection=before;collectionSelection=previous;renderCollection();collectionStatus(copy.collectionStorageFailed);return;}
- renderCollection();el("openCollection").textContent=format(copy.collectionOpenCount,{count:state.collection.length});collectionStatus(success);
+ if(!persist()){state.collection=before;collectionSelection=previous;renderCollection();status(copy.collectionStorageFailed);return false;}
+ renderCollection();el("openCollection").textContent=format(copy.collectionOpenCount,{count:state.collection.length});syncDirectSave();status(success);return true;
 }
 function initCollection(){
  const dialog=el("collectionDialog");
@@ -451,7 +455,11 @@ function initCollection(){
   const index=state.collection.findIndex(e=>e.id===collectionSelection),page=Math.floor(index/GALLERY_PAGE_SIZE)+direction;
   const entry=state.collection[page*GALLERY_PAGE_SIZE];if(!entry)return;collectionSelection=entry.id;collectionStatus("");renderCollection();
  });
- el("collectionSave").addEventListener("click",()=>{const name=el("collectionNewName").value;collectionChange(()=>M.saveCollection(state,name),copy.collectionSaved);if(selectedCollection()?.name===M.cleanBouquetName(name))el("collectionNewName").value="";});
+ el("collectionSave").addEventListener("click",()=>{const name=el("collectionNewName").value;if(collectionChange(()=>M.saveCollection(state,name),copy.collectionSaved))el("collectionNewName").value="";});
+ const direct=el("saveBouquetDialog"),name=el("saveBouquetName"),status=msg=>{el("saveBouquetDialogStatus").textContent=msg;};
+ el("saveBouquetDirect").addEventListener("click",()=>{if(!state.bouquet.length||state.collection.length>=M.MAX_COLLECTION)return;cancelDrag(true);el("directSaveStatus").hidden=true;name.value="";status("");if(!direct.open)direct.showModal();name.focus();});
+ el("cancelSaveBouquet").addEventListener("click",()=>direct.close());
+ el("saveBouquetForm").addEventListener("submit",e=>{e.preventDefault();if(!collectionChange(()=>M.saveCollection(state,name.value),copy.collectionSaved,status))return;direct.close();const notice=el("directSaveStatus");notice.textContent=copy.collectionSaved;notice.hidden=false;tell(copy.collectionSaved);});
  el("collectionRename").addEventListener("click",()=>collectionChange(()=>M.renameCollection(state,collectionSelection,el("collectionName").value),copy.collectionRenamed));
  el("collectionDuplicate").addEventListener("click",()=>{const entry=selectedCollection();if(!entry)return;const suffix=copy.collectionCopySuffix;const name=Array.from(entry.name).slice(0,Math.max(1,M.MAX_BOUQUET_NAME-Array.from(suffix).length)).join("")+suffix;collectionChange(()=>M.duplicateCollection(state,entry.id,name),copy.collectionDuplicated);});
  el("collectionDelete").addEventListener("click",()=>{const entry=selectedCollection();if(entry&&confirm(copy.collectionDeleteConfirm))collectionChange(()=>M.removeCollection(state,entry.id),copy.collectionDeleted);});

@@ -236,6 +236,11 @@ window.GARDEN_TEXT = {
   // =====================================================================
   // V9.5 · SAVED BOUQUETS
   // =====================================================================
+  saveBouquetDirect: "Save your bouquet",
+  saveBouquetHint: "Save an editable copy to your bouquet collection on this device.",
+  saveBouquetCancel: "Cancel",
+  saveBouquetConfirm: "Save to collection",
+  saveBouquetFull: "Your collection is full. Delete a saved bouquet to make room.",
   collectionOpen: "My bouquet collection",
   collectionOpenCount: "My bouquet collection ({count})",
   collectionTitle: "My bouquet collection",
