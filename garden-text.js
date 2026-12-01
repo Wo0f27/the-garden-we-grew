@@ -331,6 +331,23 @@ window.GARDEN_TEXT = {
 
   storageReadOnly: "Your saved garden could not be read. It has been left untouched. Changes in this session cannot be saved. Reload to try again.",
 
+  studioInspect: "Inspect bouquet",
+  studioCloseInspect: "Close",
+  studioZoomOut: "Zoom out",
+  studioZoomIn: "Zoom in",
+  studioZoomLabel: "Bouquet preview zoom",
+  studioPanelSize: "Workspace size",
+  studioCanvasOnly: "Canvas",
+  studioBalanced: "Balanced",
+  studioExpanded: "More tools",
+  studioAbout: "About the greenhouse",
+  studioAdvanced: "Advanced positioning",
+  studioMinus: "Remove last stem",
+  studioPlus: "Add stem",
+  studioQuantity: "Quantity",
+  studioNone: "None",
+  studioDraftPreview: "Preview only — apply finishing touches to save.",
+  studioSample: "Sample appearance",
   // =====================================================================
   // 12 · ACCESSIBILITY DESCRIPTIONS (normally leave these alone)
   // =====================================================================

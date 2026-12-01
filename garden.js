@@ -100,18 +100,18 @@ function renderPositionControls(){
  const preset=el("arrangementStyle");preset.value=state.arrangement;preset.disabled=!state.bouquet.length||state.wrapped;
  const select=el("positionFlower");select.replaceChildren();for(const item of items){const o=node("option","",itemName(item));o.value=item.id;select.append(o);}select.value=selectedFlower||"";select.disabled=!selectedFlower||state.wrapped;
  const editable=!!selectedFlower&&!state.wrapped;
- const button=el("editPosition");button.disabled=!editable;button.setAttribute("aria-pressed",String(editMode));button.textContent=editMode?copy.finishPosition:positionScope==="foliage"?copy.editFoliage:copy.editPosition;
+ const button=el("editPosition");button.disabled=!editable;button.setAttribute("aria-pressed",String(editMode));button.textContent=editMode?copy.finishPosition:positionScope==="foliage"?copy.editFoliage:copy.editPosition;button.setAttribute("aria-label",button.textContent);button.title=button.textContent;
  el("positionHint").textContent=!selectedFlower?copy.positionEmpty:state.wrapped?copy.positionWrapped:editMode?(positionScope==="foliage"?copy.foliagePositionActive:copy.positionActive):copy.positionHint;
  const item=selectedItem(),fol=positionScope==="foliage",limits=fol?{minAngle:-58,maxAngle:58,minScale:1,maxScale:1.45}:M.placementLimits(state.arrangement,item?.angle),positions=fol?state.foliagePlacements:state.placements;
  el("positionTargetLabel").textContent=fol?copy.positionFoliage:copy.positionFlower;el("resetFlower").textContent=fol?copy.resetFoliage:copy.resetFlower;
  for(const [id,disabled] of [["tiltLeft",item?.angle<=limits.minAngle],["tiltRight",item?.angle>=limits.maxAngle],["raiseFlower",item?.scale>=limits.maxScale],["lowerFlower",item?.scale<=limits.minScale],["resetFlower",!positions[selectedFlower]],["autoArrange",!Object.keys(state.placements).length&&!Object.keys(state.foliagePlacements).length&&state.arrangement==="original"]])el(id).disabled=!editable||disabled;
- el("undoBouquet").disabled=!undoStack.length;el("redoBouquet").disabled=!redoStack.length;
+ el("undoBouquet").disabled=!undoStack.length;el("redoBouquet").disabled=!redoStack.length;syncVisuals();
 }
 let previewSignature=null;
 function updatePreview(){
- const art=el("bouquetArt");art.classList.remove("wrap-sequence");const preview=paperPreview&&!state.wrapped&&!editMode&&state.bouquet.length>0;
- const signature=JSON.stringify([M.bouquetSnapshot(state),preview,copy.brand]);
- if(editMode||signature!==previewSignature||!art.firstElementChild){art.innerHTML=M.bouquetSvg(state,copy.brand,{workbench:true,previewWrap:preview});}
+ const art=el("bouquetArt");art.classList.remove("wrap-sequence");const draft=studioReady&&studioPanel==="accessories"&&accessoryDraft&&accessorySignature===JSON.stringify(M.normalizeAccessories(state.accessories))&&!editMode&&state.bouquet.length>0;const source=draft?{...state,accessories:readAccessories()}:state;const preview=(paperPreview||draft)&&!state.wrapped&&!editMode&&state.bouquet.length>0;
+ const signature=JSON.stringify([M.bouquetSnapshot(source),preview,copy.brand]);
+ if(editMode||signature!==previewSignature||!art.firstElementChild){art.innerHTML=M.bouquetSvg(source,copy.brand,{workbench:true,previewWrap:preview});}
  previewSignature=editMode?null:signature;el("paperPreviewStatus").hidden=!preview;renderPositionControls();addHandles();
 }
 function cancelDrag(restore=false){
@@ -150,7 +150,7 @@ let studioPanel="flowers",flowerFilter="all";
 const studioPanels=["flowers","arrange","materials","foliage","accessories","keepsakes"];
 function showStudioPanel(id){
  if(!studioPanels.includes(id))return;
- studioPanel=id;
+ studioPanel=id;if(studioReady){try{localStorage.setItem(KEY+"-studio-ui",id);}catch{}setPanelSize(el("studioShell").dataset.panelSize==="collapsed"?"balanced":el("studioShell").dataset.panelSize);el("studioWorkspace").scrollTop=0;}
  for(const name of studioPanels){
   el("studio-"+name).hidden=name!==id;
   el("studio-tab-"+name).setAttribute("aria-pressed",String(name===id));
@@ -160,12 +160,13 @@ function showStudioPanel(id){
  const tab=el("studio-tab-"+id),nav=el("studioNav");
  const r=tab.getBoundingClientRect(),p=nav.getBoundingClientRect();
  if(r.left<p.left)nav.scrollLeft-=p.left-r.left;else if(r.right>p.right)nav.scrollLeft+=r.right-p.right;
+ if(studioReady)updatePreview();
 }
 function filterFlowerTray(){
  const tray=el("flowerTray");let visible=0;
  for(const card of tray.querySelectorAll(".tray-flower")){
   const selected=card.dataset.selected==="true",ready=card.dataset.ready==="true",original=card.dataset.original==="true";
-  const matches=flowerFilter==="all"||(flowerFilter==="selected"&&selected)||(flowerFilter==="ready"&&ready)||(flowerFilter==="original"&&original)||(flowerFilter==="extended"&&!original);
+  const matches=flowerFilter==="all"||(flowerFilter==="selected"&&selected)||(flowerFilter==="ready"&&ready)||(flowerFilter==="original"&&original&&!selected)||(flowerFilter==="extended"&&!original&&!selected);
   card.hidden=!matches;if(matches)visible++;
  }
  for(const group of tray.querySelectorAll(".tray-group"))group.hidden=!group.querySelector(".tray-flower:not([hidden])");
@@ -181,7 +182,76 @@ function initStudio(){
   const b=node("button","secondary flower-filter",label);b.type="button";b.dataset.flowerFilter=value;b.setAttribute("aria-pressed",String(value===flowerFilter));filters.append(b);
  }
  filters.addEventListener("click",e=>{const b=e.target.closest("button[data-flower-filter]");if(!b)return;flowerFilter=b.dataset.flowerFilter;filterFlowerTray();});
- showStudioPanel("flowers");
+ let previous="flowers";try{const stored=localStorage.getItem(KEY+"-studio-ui");if(studioPanels.includes(stored))previous=stored;}catch{}showStudioPanel(previous);
+}
+// V9.12 experimental UI; underlying state and artwork are unchanged.
+const studioVisuals={arrangementStyle:"arrangement",paperStyle:"paperStyle",ribbonStyle:"ribbonStyle",ribbonMaterial:"ribbonMaterial",accessoryCard:"card",accessoryTag:"tag",accessoryTrim:"trim",accessoryPearls:"pearls",accessoryFillers:"fillers"};
+let studioReady=false,accessoryDraft=false,inspectScale=1;
+function sampleState(count=6){
+ const s=M.fresh();for(const id of M.originalSpecies.slice(0,count)){M.plant(s,id);for(let i=0;i<4;i++)M.water(s,id);M.add(s,id);}
+ s.wrapped=true;s.wrap="blush";s.ribbon="rose";s.greenery=false;return s;
+}
+function sampleImage(id,value){
+ const s=sampleState(id==="arrangementStyle"?6:1),key=studioVisuals[id];let crop="20 75 360 330";
+ if(id.startsWith("accessory")){
+  const a=M.freshAccessories();a[key]=key==="pearls"?Number(value):value;
+  if(key==="card")a.cardText="A little note";if(key==="tag")a.tagText="For you";if(key==="fillers"){a.fillerCount=3;s.wrapped=false;crop="35 100 330 245";}
+  else if(key==="card")crop="135 264 120 72";else if(key==="tag")crop="214 338 82 70";else if(key==="pearls")crop="135 307 130 68";else crop="65 230 270 67";
+  M.setAccessories(s,a);
+ }else{s[key]=value;if(id==="paperStyle")crop="135 290 130 41";if(id==="ribbonStyle"||id==="ribbonMaterial")crop="125 299 150 109";}
+ const art=M.bouquetSvg(s,"",{workbench:true}).replace('viewBox="0 0 400 440"','viewBox="'+crop+'"').replace('width="400" height="440"','width="180" height="120"');
+ return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(art);
+}
+function syncVisuals(){
+ for(const id of Object.keys(studioVisuals)){
+  const select=el(id),group=el(id+"Cards");
+  if(!group.childElementCount)continue;
+  for(const b of group.querySelectorAll("button")){b.setAttribute("aria-pressed",String(b.dataset.optionValue===select.value));b.disabled=select.disabled||!!select.closest("fieldset:disabled");}
+ }
+}
+function initVisualOptions(){
+ for(const id of Object.keys(studioVisuals)){
+  const select=el(id),group=el(id+"Cards");const label=document.querySelector('label[for="'+id+'"]');
+  if(label){label.id=id+"VisualLabel";group.setAttribute("aria-labelledby",label.id);group.removeAttribute("aria-label");}
+  for(const opt of select.options){
+   const b=node("button","visual-option");b.type="button";b.dataset.optionValue=opt.value;
+   if(opt.value==="none"||opt.value==="0"){const empty=node("span","visual-none","—");empty.setAttribute("aria-hidden","true");b.append(empty);}
+   else{const img=node("img","visual-option-art");img.alt="";img.width=180;img.height=120;img.loading="lazy";img.decoding="async";img.src=sampleImage(id,opt.value);b.append(img);}
+   b.append(node("span","",opt.textContent));group.append(b);
+  }
+  group.addEventListener("click",e=>{const b=e.target.closest("button[data-option-value]");if(!b||b.disabled)return;select.value=b.dataset.optionValue;select.dispatchEvent(new Event("change",{bubbles:true}));syncVisuals();});
+ }
+}
+function makeStepper(root,min,max,read,change,name){
+ const minus=node("button","secondary quantity-minus","−"),plus=node("button","secondary quantity-plus","+"),value=node("output","quantity-value");
+ minus.type=plus.type="button";minus.setAttribute("aria-label",copy.studioMinus+" — "+name);plus.setAttribute("aria-label",copy.studioPlus+" — "+name);
+ value.setAttribute("aria-label",name+" "+copy.studioQuantity);root.append(minus,value,plus);
+ minus.addEventListener("click",()=>change(Math.max(min,read()-1)));plus.addEventListener("click",()=>change(Math.min(max,read()+1)));
+ return disabled=>{const n=read();value.textContent=String(n);minus.disabled=disabled||n<=min;plus.disabled=disabled||n>=max;};
+}
+const foliageSteppers={};let fillerStepper=null;
+function setPanelSize(size){
+ if(!["collapsed","balanced","expanded"].includes(size))return;
+ el("studioShell").dataset.panelSize=size;
+ for(const b of document.querySelectorAll("[data-panel-size]:is(button)"))b.setAttribute("aria-pressed",String(b.dataset.panelSize===size));
+ el("studioWorkspace").inert=size==="collapsed";
+}
+function initStudioPolish(){
+ initVisualOptions();
+ const filler=el("accessoryFillerCount");
+ fillerStepper=makeStepper(el("accessoryFillerCountStepper"),1,4,()=>Number(filler.value)||1,n=>{filler.value=String(n);filler.dispatchEvent(new Event("change",{bubbles:true}));},copy.accessoryFillerCountLabel);
+ for(const b of document.querySelectorAll("button[data-panel-size]"))b.addEventListener("click",()=>setPanelSize(b.dataset.panelSize));
+ const dialog=el("inspectDialog"),viewport=el("inspectViewport"),image=el("inspectImage"),slider=el("inspectZoom");
+ const zoom=n=>{inspectScale=Math.max(1,Math.min(3,Number(n)||1));slider.value=String(inspectScale);image.style.width=(inspectScale*100)+"%";el("inspectZoomValue").textContent=Math.round(inspectScale*100)+"%";};
+ slider.addEventListener("input",()=>zoom(slider.value));el("zoomIn").addEventListener("click",()=>zoom(inspectScale+.25));el("zoomOut").addEventListener("click",()=>zoom(inspectScale-.25));
+ const points=new Map();let pinch=null;
+ viewport.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")return;points.set(e.pointerId,[e.clientX,e.clientY]);if(points.size===2){const [a,b]=[...points.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),scale:inspectScale};}try{viewport.setPointerCapture(e.pointerId);}catch{}});
+ viewport.addEventListener("pointermove",e=>{if(!points.has(e.pointerId))return;const old=points.get(e.pointerId);points.set(e.pointerId,[e.clientX,e.clientY]);if(pinch&&points.size===2){const [a,b]=[...points.values()];zoom(pinch.scale*Math.hypot(a[0]-b[0],a[1]-b[1])/Math.max(1,pinch.d));}else if(points.size===1){viewport.scrollLeft+=old[0]-e.clientX;viewport.scrollTop+=old[1]-e.clientY;}});
+ for(const event of ["pointerup","pointercancel","lostpointercapture"])viewport.addEventListener(event,e=>{points.delete(e.pointerId);pinch=null;});
+ el("inspectBouquet").addEventListener("click",()=>{cancelDrag(true);image.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(M.bouquetSvg(state,copy.brand));zoom(1);dialog.showModal();viewport.scrollTop=viewport.scrollLeft=0;});
+ el("closeInspect").addEventListener("click",()=>dialog.close());dialog.addEventListener("close",()=>{points.clear();pinch=null;image.removeAttribute("src");});
+ for(const id of ["bouquetHelp","inspectBouquet","undoBouquet","redoBouquet"]){const b=el(id);b.setAttribute("aria-label",b.textContent);b.title=b.textContent;}
+ studioReady=true;syncVisuals();setPanelSize("balanced");
 }
 function trayGroup(tray,label){
  const group=node("section","tray-group"),heading=node("h4","tray-group-title",label),grid=node("div","tray-grid");
@@ -209,21 +279,21 @@ function render(focus){
  // Render final paper immediately; avoid SVG group transform animations on mobile.
  const tray=el("flowerTray"),trayKey=signature+"|"+state.bouquet.map(id=>id+":"+state.stemColors[id]).join(",");if(traySignature!==trayKey){traySignature=trayKey;tray.replaceChildren();
  const groups={selected:trayGroup(tray,copy.flowerGroupSelected),original:trayGroup(tray,copy.flowerGroupOriginal),extended:trayGroup(tray,copy.flowerGroupExtended)};
- const ids=[...state.bouquet,...M.species.filter(kind=>!M.stemCount(state,kind))];
- for(const id of ids){const kind=M.stemSpecies(id),p=state.plants[kind],i=state.bouquet.indexOf(id),selected=i>=0,ready=p?.stage===4,name=selected?stemName(id):copy.flowers[kind].name;
-  const card=node("article","tray-flower"+(selected?" tray-selected":""));card.dataset.flower=id;card.dataset.selected=String(selected);card.dataset.ready=String(ready&&(!selected||state.bouquet.find(stem=>M.stemSpecies(stem)===kind)===id)&&state.bouquet.length<M.MAX_STEMS);card.dataset.original=String(M.originalSpecies.includes(kind));
+ const ids=[...state.bouquet.map(id=>({id,selected:true})),...M.species.map(id=>({id,selected:false}))];
+ for(const {id,selected} of ids){const kind=M.stemSpecies(id),p=state.plants[kind],i=selected?state.bouquet.indexOf(id):-1,ready=p?.stage===4,name=selected?stemName(id):copy.flowers[kind].name;
+  const card=node("article","tray-flower"+(selected?" tray-selected":""));card.dataset.flower=id;card.dataset.selected=String(selected);card.dataset.ready=String(ready&&!selected&&state.bouquet.length<M.MAX_STEMS);card.dataset.original=String(M.originalSpecies.includes(kind));
   const preview=node("div","tray-art");preview.innerHTML=M.potSvg(selected?M.stemPlant(state,id):p);
   card.append(preview,node("span","tray-name",name),node("small","tray-state",selected?copy.traySelected+" · "+(i+1):ready?copy.trayReady:copy.trayGrowing));
   if(selected){card.append(colorControl(id,true,state.stemColors[id]));const controls=node("div","tray-arrange");for(const [action,label,disabled,aria] of [["up",copy.moveEarlierSymbol,i===0,copy.moveEarlier],["down",copy.moveLaterSymbol,i===state.bouquet.length-1,copy.moveLater],["remove",copy.removeSymbol,false,copy.removeStem]]){const b=button(label,action,id,"secondary");b.disabled=disabled;b.setAttribute("aria-label",aria+" — "+name);controls.append(b);}card.append(controls);}
-  if(!selected||state.bouquet.find(stem=>M.stemSpecies(stem)===kind)===id){const add=button(selected?copy.trayAddMore:copy.trayAdd,"add",kind,"secondary tray-add");add.disabled=!ready||state.bouquet.length>=M.MAX_STEMS;add.setAttribute("aria-label",(selected?copy.trayAddMore:copy.trayAdd)+" — "+copy.flowers[kind].name);card.append(add);}
+  if(!selected){const count=M.stemCount(state,kind),step=node("div","quantity-stepper"),minus=button("−","minusSpecies",kind,"secondary"),add=button("+","add",kind,"secondary tray-add");minus.disabled=!count;add.disabled=!ready||state.bouquet.length>=M.MAX_STEMS;minus.setAttribute("aria-label",copy.studioMinus+" — "+copy.flowers[kind].name);add.setAttribute("aria-label",copy.studioPlus+" — "+copy.flowers[kind].name);step.append(minus,node("output","quantity-value",String(count)),add);card.append(step);}
   groups[selected?"selected":M.originalSpecies.includes(kind)?"original":"extended"].append(card);
  }filterFlowerTray();}
- el("paperStyle").value=state.paperStyle;el("ribbonStyle").value=state.ribbonStyle;el("ribbonMaterial").value=state.ribbonMaterial;for(const kind of M.foliageKinds){const control=el("foliage-"+kind);control.value=String(state.foliage[kind]);control.disabled=!state.greenery;}el("foliageTotal").textContent=format(copy.foliageTotal,{count:state.greenery?M.foliageKinds.reduce((sum,id)=>sum+state.foliage[id],0):0});
+ el("paperStyle").value=state.paperStyle;el("ribbonStyle").value=state.ribbonStyle;el("ribbonMaterial").value=state.ribbonMaterial;for(const kind of M.foliageKinds){const control=el("foliage-"+kind);control.value=String(state.foliage[kind]);control.disabled=!state.greenery;foliageSteppers[kind]?.(!state.greenery);}el("foliageTotal").textContent=format(copy.foliageTotal,{count:state.greenery?M.foliageKinds.reduce((sum,id)=>sum+state.foliage[id],0):0});
  const wrapButton=el("wrapBouquet");wrapButton.disabled=!state.bouquet.length;wrapButton.textContent=state.wrapped?copy.unwrapButton:copy.wrapButton;wrapButton.setAttribute("aria-pressed",String(state.wrapped));
  el("wrapStatus").textContent=!state.bouquet.length?copy.wrapEmpty:state.wrapped?copy.wrapReady:copy.wrapWaiting;
  el("bouquetCount").textContent=state.bouquet.length?format(copy.bouquetCount,{count:state.bouquet.length,max:M.MAX_STEMS}):copy.emptyBouquet;
  el("openCollection").textContent=format(copy.collectionOpenCount,{count:state.collection.length});
- syncMaterialColors();syncAccessories();el("greenery").checked=state.greenery;el("svg").disabled=!state.bouquet.length;el("png").disabled=pngBusy||!state.bouquet.length;
+ syncMaterialColors();syncAccessories();el("greenery").checked=state.greenery;el("svg").disabled=!state.bouquet.length;el("png").disabled=pngBusy||!state.bouquet.length;el("inspectBouquet").disabled=!state.bouquet.length;syncVisuals();
  if(focus?.id){const scope=focus.scope?el(focus.scope):root,list=[...scope.querySelectorAll("button[data-id]")].filter(b=>!b.closest("[hidden]")),target=list.find(b=>b.dataset.id===focus.id&&b.dataset.action===focus.action&&!b.disabled)||list.find(b=>b.dataset.id===focus.id&&!b.disabled)||list.find(b=>!b.disabled);(target||(focus.scope==="flowerTray"?el("positionFlower"):null))?.focus({preventScroll:true});}
 }
 function swatch(value,label,hex,selected,context){
@@ -268,8 +338,9 @@ function act(e){const b=e.target.closest("button[data-action]");if(!b||b.disable
  if(action==="water")changed=M.water(state,id);
  if(action==="add")changed=M.add(state,id);
  if(action==="remove")changed=M.remove(state,id);
+ if(action==="minusSpecies"){const last=state.bouquet.filter(stem=>M.stemSpecies(stem)===id).at(-1);if(last)changed=M.remove(state,last);}
  if(action==="up"||action==="down")changed=M.move(state,id,action==="up"?-1:1);
- if(changed){if(["add","remove","up","down"].includes(action)){paperPreview=false;record(before);}const fromTray=!!b.closest("#flowerTray");persist();render({id,action,scope:fromTray?"flowerTray":"plants"});if(storageOK){if(action==="water")tell(format(copy.waterNotice,{flower:copy.flowers[id].name,stage:copy.stages[state.plants[id].stage]}));else if(action==="add")tell(format(copy.addNotice,{flower:copy.flowers[id].name}));}}
+ if(changed){if(["add","remove","up","down","minusSpecies"].includes(action)){paperPreview=false;record(before);}const fromTray=!!b.closest("#flowerTray");persist();render({id,action,scope:fromTray?"flowerTray":"plants"});if(storageOK){if(action==="water")tell(format(copy.waterNotice,{flower:copy.flowers[id].name,stage:copy.stages[state.plants[id].stage]}));else if(action==="add")tell(format(copy.addNotice,{flower:copy.flowers[id].name}));}}
 }
 function download(blob,filename){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 function svgBlob(source=state){return new Blob([M.bouquetSvg(source,copy.brand)],{type:"image/svg+xml;charset=utf-8"});}
@@ -398,29 +469,29 @@ function accessoryAvailability(){
  const available=state.bouquet.length>0;el("accessories").disabled=!available;
  el("accessoryCardText").disabled=!available||el("accessoryCard").value==="none";
  el("accessoryTagText").disabled=!available||el("accessoryTag").value==="none";
- el("accessoryFillerCount").disabled=!available||el("accessoryFillers").value==="none";
+ el("accessoryFillerCount").disabled=!available||el("accessoryFillers").value==="none";fillerStepper?.(el("accessoryFillerCount").disabled);syncVisuals();
 }
 function syncAccessories(force=false){
  const current=M.normalizeAccessories(state.accessories),signature=JSON.stringify(current);
  if(force||signature!==accessorySignature||!state.bouquet.length){
   for(const [key,id] of Object.entries(accessoryFields))el(id).value=String(key==="fillerCount"?current[key]||1:current[key]);
-  accessorySignature=signature;el("accessoryStatus").textContent=state.bouquet.length?copy.accessoryReady:copy.accessoryEmpty;
+  accessorySignature=signature;accessoryDraft=false;el("accessoryStatus").textContent=state.bouquet.length?copy.accessoryReady:copy.accessoryEmpty;
  }
  accessoryAvailability();
 }
 function initAccessories(){
  for(const [id,values] of [["accessoryCard",copy.accessoryCards],["accessoryTag",copy.accessoryTags],["accessoryTrim",copy.accessoryTrims],["accessoryPearls",copy.accessoryPearlCounts],["accessoryFillers",copy.accessoryFillerKinds],["accessoryFillerCount",copy.accessoryFillerCounts]])fillOptions(id,values);
- el("accessories").addEventListener("input",()=>{accessoryAvailability();el("accessoryStatus").textContent=copy.accessoryPending;});
- el("accessories").addEventListener("change",()=>{accessoryAvailability();el("accessoryStatus").textContent=copy.accessoryPending;});
+ el("accessories").addEventListener("input",()=>{accessoryDraft=true;accessoryAvailability();el("accessoryStatus").textContent=copy.studioDraftPreview;updatePreview();});
+ el("accessories").addEventListener("change",()=>{accessoryDraft=true;accessoryAvailability();el("accessoryStatus").textContent=copy.studioDraftPreview;updatePreview();});
  el("applyAccessories").addEventListener("click",()=>{
   if(!state.bouquet.length)return;const next=readAccessories();
   if(!state.wrapped&&!editMode&&(next.card!=="none"||next.tag!=="none"||next.trim!=="none"||next.pearls))paperPreview=true;
   if(!bouquetChange(()=>M.setAccessories(state,next)))updatePreview();
-  syncAccessories(true);el("accessoryStatus").textContent=copy.accessoryApplied;
+  syncAccessories(true);updatePreview();el("accessoryStatus").textContent=copy.accessoryApplied;
  });
  el("clearAccessories").addEventListener("click",()=>{
   if(!state.bouquet.length)return;
-  bouquetChange(()=>M.setAccessories(state,M.freshAccessories()));syncAccessories(true);el("accessoryStatus").textContent=copy.accessoryCleared;
+  bouquetChange(()=>M.setAccessories(state,M.freshAccessories()));syncAccessories(true);updatePreview();el("accessoryStatus").textContent=copy.accessoryCleared;
  });
 }
 function fillOptions(id,options){for(const [value,label] of Object.entries(options)){const o=node("option","",label);o.value=value;el(id).append(o);}}
@@ -498,14 +569,14 @@ async function start(){
  for(const attr of ["aria-label","alt","title"]){document.querySelectorAll("[data-copy-"+attr+"]").forEach(n=>{const v=copy[n.getAttribute("data-copy-"+attr)];if(typeof v==="string")n.setAttribute(attr,v);});}
  loadGarden();
  initMaterialColors();fillOptions("paperStyle",copy.paperStyles);fillOptions("ribbonStyle",copy.ribbonStyles);fillOptions("ribbonMaterial",copy.ribbonMaterials);initAccessories();
- for(const kind of M.foliageKinds){const label=node("label","foliage-option");label.htmlFor="foliage-"+kind;label.append(node("span","",copy.foliageNames[kind]));const select=node("select","");select.id="foliage-"+kind;select.setAttribute("aria-label",copy.foliageNames[kind]);for(let i=0;i<=M.foliageLimits[kind];i++){const option=node("option","",i?String(i):copy.foliageNone);option.value=String(i);select.append(option);}label.append(select);el("foliageOptions").append(label);select.addEventListener("change",()=>bouquetChange(()=>M.setFoliage(state,kind,Number(select.value))));}
+ for(const kind of M.foliageKinds){const label=node("label","foliage-option");label.htmlFor="foliage-"+kind;label.append(node("span","",copy.foliageNames[kind]));const select=node("select","");select.id="foliage-"+kind;select.setAttribute("aria-label",copy.foliageNames[kind]);for(let i=0;i<=M.foliageLimits[kind];i++){const option=node("option","",i?String(i):copy.foliageNone);option.value=String(i);select.append(option);}label.append(select);el("foliageOptions").append(label);select.hidden=true;const step=node("div","quantity-stepper");label.append(step);foliageSteppers[kind]=makeStepper(step,0,M.foliageLimits[kind],()=>state.foliage[kind],n=>bouquetChange(()=>M.setFoliage(state,kind,n)),copy.foliageNames[kind]);const img=node("img","foliage-sample");img.alt="";const sample=sampleState(1);sample.greenery=true;sample.wrapped=false;for(const k of M.foliageKinds)M.setFoliage(sample,k,k===kind?1:0);img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(M.bouquetSvg(sample,"",{workbench:true}).replace('viewBox="0 0 400 440"','viewBox="85 130 230 210"'));label.prepend(img);select.addEventListener("change",()=>bouquetChange(()=>M.setFoliage(state,kind,Number(select.value))));}
  const hero=el("heroFlowers");hero.innerHTML=M.originalSpecies.map((id,i)=>'<g transform="translate('+[54,105,139,232,270,311][i]+' '+[292,283,282,281,290,295][i]+') scale('+[.68,.58,.46,.48,.64,.72][i]+')">'+M.flowerMarkup({id,seed:M.seedFor(id),stage:4})+'</g>').join("");
  const room=el("workroomFlowers");room.innerHTML=M.originalSpecies.map((id,i)=>'<g transform="translate('+[74,145,214,526,595,667][i]+' 159) scale(.66)">'+M.flowerMarkup({id,seed:M.seedFor(id),stage:4})+'</g>').join("");
  el("bouquetHelp").addEventListener("click",()=>{cancelDrag(true);const dialog=el("helpDialog");if(!dialog.open)dialog.showModal();});el("closeHelp").addEventListener("click",()=>el("helpDialog").close());
  el("plants").addEventListener("click",act);el("flowerTray").addEventListener("click",act);el("plants").addEventListener("click",recolor);el("flowerTray").addEventListener("click",recolor);
  for(const key of ["paperStyle","ribbonStyle","ribbonMaterial","greenery"]){const control=el(key);const preview=()=>{if(key!=="greenery"&&state.bouquet.length&&!state.wrapped&&!editMode){paperPreview=true;updatePreview();}};control.addEventListener("focus",preview);control.addEventListener("change",()=>{if(key!=="greenery"&&!state.wrapped&&!editMode)paperPreview=true;const changed=bouquetChange(()=>{state[key]=key==="greenery"?control.checked:control.value;});if(!changed)updatePreview();});}
  el("wrapBouquet").addEventListener("click",()=>{paperPreview=false;bouquetChange(()=>M.setWrapped(state,!state.wrapped),{action:"wrap"});});
- el("editPosition").addEventListener("click",()=>{if(state.wrapped||!state.bouquet.length)return;cancelDrag();paperPreview=false;editMode=!editMode;if(editMode)showStudioPanel("arrange");updatePreview();});
+ el("editPosition").addEventListener("click",()=>{if(state.wrapped||!state.bouquet.length)return;cancelDrag();paperPreview=false;editMode=!editMode;if(editMode){el("advancedArrangement").open=true;showStudioPanel("arrange");}updatePreview();});
  el("positionFlower").addEventListener("change",()=>{cancelDrag();selectedFlower=el("positionFlower").value;updatePreview();});
  fillOptions("positionScope",copy.positionScopes);fillOptions("arrangementStyle",copy.arrangementStyles);
  el("positionScope").addEventListener("change",()=>{cancelDrag();positionScope=el("positionScope").value;selectedFlower=null;updatePreview();});
@@ -520,7 +591,7 @@ async function start(){
  el("shareBouquetImage").addEventListener("click",shareExport);
  el("closeImageDialog").addEventListener("click",()=>el("saveImageDialog").close());
  el("saveImageDialog").addEventListener("close",closeSaveDialog);
- initCollection();initStudio();initAtmosphere();
+ initCollection();initStudio();initAtmosphere();initStudioPolish();
  el("reset").addEventListener("click",()=>{if(!confirm(copy.collectionResetConfirm))return;cancelDrag();undoStack=[];redoStack=[];paperPreview=false;editMode=false;selectedFlower=null;const collection=state.collection;state=M.fresh();state.collection=collection;flowerFilter="all";showStudioPanel("flowers");persist();render();syncAccessories(true);tell(copy.resetDone);});
  if(window.GardenScenes)window.GardenScenes.init(copy);
  el("openLetter").addEventListener("click",clearNotice);
