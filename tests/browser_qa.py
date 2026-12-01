@@ -223,7 +223,7 @@ def journey(browser,name,width,height,mobile=False,reduce="reduce"):
         page.mouse.move(x,y); page.mouse.down(); page.mouse.move(x+30,y-20,steps=6); page.mouse.up()
     assert "rose" in saved(page)["placements"], "pointer move did not commit"
     click(page,"#editPosition")
-    page.locator("#wrap").select_option("blush")
+    click(page,'#wrap button[data-color-value="blush"]')
     page.locator("#paperStyle").select_option("botanical")
     page.locator("#ribbonStyle").select_option("long")
     assert not saved(page)["wrapped"]
@@ -346,12 +346,16 @@ def expansion_pilot(browser):
     click(page,"#openGate");go(page,"gardenPath","nursery")
     for id in ["lily","carnation","lavender","orchid","hydrangea","ranunculus","dahlia","cosmos","daffodil","lisianthus","forgetmenot","magnolia"]: plant(page,id)
     expect(page.locator("#extraProgress")).to_have_text("Extended nursery: 12 of 12 flowers in bloom")
-    page.locator('#plants select[data-color-id="rose"]').select_option("red")
+    click(page,'#plants button[data-color-id="rose"][data-color-value="red"]')
+    expect(page.locator('#plants button[data-color-id="rose"][data-color-value="red"]')).to_have_attribute("aria-pressed","true")
     assert saved(page)["stemColors"]=={"rose":"default","rose~2":"default"}
     go(page,"nursery","glassEntrance");click(page,"#glassDoor")
     for id in ["lily","carnation","hydrangea","ranunculus","dahlia","cosmos","daffodil","lisianthus","forgetmenot","magnolia"]: click(page,f'#flowerTray button[data-id="{id}"][data-action="add"]')
-    page.locator('#flowerTray select[data-color-id="rose~2"]').select_option("ivory")
+    click(page,'#flowerTray button[data-color-id="rose~2"][data-color-value="ivory"]')
+    expect(page.locator('#flowerTray button[data-color-id="rose~2"][data-color-value="ivory"]')).to_have_attribute("aria-pressed","true")
+    assert page.locator('#flowerTray button[data-color-id="rose~2"][data-color-value="ivory"]').evaluate("el=>el.getBoundingClientRect().width>=44&&el.getBoundingClientRect().height>=44")
     assert saved(page)["stemColors"]["rose~2"]=="ivory" and saved(page)["stemColors"]["rose"]=="default"
+    expect(page.locator('#flowerTray button[data-color-id="rose"][aria-pressed="true"]')).to_have_attribute("data-color-value","default")
     click(page,"#undoBouquet");assert saved(page)["stemColors"]["rose~2"]=="default"
     click(page,"#redoBouquet");assert saved(page)["stemColors"]["rose~2"]=="ivory"
     expect(page.locator('#bouquetArt [data-flower="rose~2"] [fill="#fff4db"]').first).to_be_visible()
@@ -387,9 +391,13 @@ def expansion_pilot(browser):
     cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
     assert saved(page)["foliagePlacements"]["fol-eucalyptus~2"]!=prior
     click(page,"#editPosition");page.locator("#positionScope").select_option("flowers")
-    page.locator("#wrap").select_option("lavender");page.locator("#paperStyle").select_option("gingham")
-    page.locator("#ribbon").select_option("wine");page.locator("#ribbonStyle").select_option("double");page.locator("#ribbonMaterial").select_option("lace")
+    click(page,'#wrap button[data-color-value="lavender"]');page.locator("#paperStyle").select_option("gingham")
+    click(page,'#ribbon button[data-color-value="wine"]');page.locator("#ribbonStyle").select_option("double");page.locator("#ribbonMaterial").select_option("lace")
     expect(page.locator("#bouquetArt #paperPattern")).to_have_count(1);expect(page.locator("#bouquetArt #ribbonTexture")).to_have_count(1)
+    expect(page.locator('#wrap button[aria-pressed="true"]')).to_have_attribute("data-color-value","lavender")
+    expect(page.locator('#ribbon button[aria-pressed="true"]')).to_have_attribute("data-color-value","wine")
+    expect(page.locator("#wrap button")).to_have_count(8);expect(page.locator("#ribbon button")).to_have_count(8)
+    fit(page)
     assert not saved(page)["wrapped"]
     click(page,"#wrapBouquet")
     expect(page.locator("#bouquetArt .wrap-left path").first).to_have_attribute("fill","#c9bdd9")
@@ -413,7 +421,7 @@ def expansion_pilot(browser):
     click(page,"#collectionPng");expect(page.locator("#savedBouquetImage")).to_be_visible();page.wait_for_function("()=>document.querySelector('#savedBouquetImage').naturalWidth===1200")
     click(page,"#closeImageDialog");expect(page.locator("#collectionDialog")).to_be_visible()
     click(page,"#closeCollection")
-    page.locator("#wrap").select_option("kraft")
+    click(page,'#wrap button[data-color-value="kraft"]')
     assert saved(page)["collection"][0]["snapshot"]==first
     click(page,"#openCollection");page.locator("#collectionList").select_option("b1")
     page.once("dialog",lambda d:d.accept());click(page,"#collectionRestore")

@@ -156,21 +156,40 @@ function render(focus){
  el("wrapStatus").textContent=!state.bouquet.length?copy.wrapEmpty:state.wrapped?copy.wrapReady:copy.wrapWaiting;
  el("bouquetCount").textContent=state.bouquet.length?format(copy.bouquetCount,{count:state.bouquet.length,max:M.MAX_STEMS}):copy.emptyBouquet;
  el("openCollection").textContent=format(copy.collectionOpenCount,{count:state.collection.length});
- el("wrap").value=state.wrap;el("ribbon").value=state.ribbon;el("greenery").checked=state.greenery;el("svg").disabled=!state.bouquet.length;el("png").disabled=pngBusy||!state.bouquet.length;
+ syncMaterialColors();el("greenery").checked=state.greenery;el("svg").disabled=!state.bouquet.length;el("png").disabled=pngBusy||!state.bouquet.length;
  if(focus?.id){const scope=focus.scope?el(focus.scope):root,list=[...scope.querySelectorAll("button[data-id]")],target=list.find(b=>b.dataset.id===focus.id&&b.dataset.action===focus.action&&!b.disabled)||list.find(b=>b.dataset.id===focus.id&&!b.disabled)||list.find(b=>!b.disabled);(target||(focus.scope==="flowerTray"?el("positionFlower"):null))?.focus({preventScroll:true});}
 }
+function swatch(value,label,hex,selected,context){
+ const b=node("button","color-swatch");b.type="button";b.dataset.colorValue=value;b.title=label;b.setAttribute("aria-label",context+" — "+label);b.setAttribute("aria-pressed",String(selected));
+ const dot=node("span","swatch-dot");dot.style.backgroundColor=hex;dot.setAttribute("aria-hidden","true");b.append(dot);return b;
+}
 function colorControl(id,isStem,value){
- const kind=isStem?M.stemSpecies(id):id,label=node("label","flower-color-control"),select=node("select","flower-color");
- label.append(node("span","",copy.colorLabel));select.dataset.colorId=id;select.dataset.colorScope=isStem?"stem":"plant";select.setAttribute("aria-label",copy.colorLabel+" — "+(isStem?stemName(id):copy.flowers[kind].name));
- for(const color of M.colorOptions(kind)){const o=node("option","",copy.colorNames[color]||color);o.value=color;select.append(o);}
- select.value=value||"default";label.append(select);return label;
+ const kind=isStem?M.stemSpecies(id):id,scope=isStem?"stem":"plant",current=value||"default",context=copy.colorLabel+" — "+(isStem?stemName(id):copy.flowers[kind].name);
+ const group=node("div","flower-color-control"),choices=node("div","color-swatches");group.setAttribute("role","group");group.setAttribute("aria-label",context);
+ group.append(node("span","color-current",copy.colorLabel+": "+(copy.colorNames[current]||current)));
+ for(const color of M.colorOptions(kind)){const b=swatch(color,copy.colorNames[color]||color,M.palette(kind,color)[0],color===current,context);b.dataset.colorId=id;b.dataset.colorScope=scope;choices.append(b);}
+ group.append(choices);return group;
 }
 function recolor(e){
- const target=e.target.closest("select[data-color-id]");if(!target)return;
- const id=target.dataset.colorId,scope=target.dataset.colorScope,value=target.value;
+ const target=e.target.closest("button[data-color-id]");if(!target||target.disabled)return;
+ const {colorId:id,colorScope:scope,colorValue:value}=target.dataset;
  if(scope==="stem")bouquetChange(()=>M.setStemColor(state,id,value));
  else if(M.setPlantColor(state,id,value)){persist();render();}
- const replacement=[...document.querySelectorAll("select[data-color-id]")].find(x=>x.dataset.colorId===id&&x.dataset.colorScope===scope);replacement?.focus({preventScroll:true});
+ const replacement=[...document.querySelectorAll("button[data-color-id]")].find(x=>x.dataset.colorId===id&&x.dataset.colorScope===scope&&x.dataset.colorValue===value);replacement?.focus({preventScroll:true});
+}
+function syncMaterialColors(){
+ for(const key of ["wrap","ribbon"]){const labels=key==="wrap"?copy.wraps:copy.ribbons,group=el(key);
+  for(const b of group.querySelectorAll("button[data-color-value]"))b.setAttribute("aria-pressed",String(b.dataset.colorValue===state[key]));
+  el(key+"Current").textContent=labels[state[key]];
+ }
+}
+function initMaterialColors(){
+ for(const key of ["wrap","ribbon"]){const group=el(key),labels=key==="wrap"?copy.wraps:copy.ribbons,colors=key==="wrap"?M.wraps:M.ribbons,context=key==="wrap"?copy.wrapLabel:copy.ribbonLabel;
+  for(const [value,hex] of Object.entries(colors))group.append(swatch(value,labels[value]||value,hex,state[key]===value,context));
+  const preview=()=>{if(state.bouquet.length&&!state.wrapped&&!editMode){paperPreview=true;updatePreview();}};
+  group.addEventListener("focusin",preview);
+  group.addEventListener("click",e=>{const b=e.target.closest("button[data-color-value]");if(!b)return;preview();const value=b.dataset.colorValue;if(!Object.prototype.hasOwnProperty.call(colors,value))return;if(!bouquetChange(()=>{state[key]=value;}))updatePreview();});
+ }
 }
 function act(e){const b=e.target.closest("button[data-action]");if(!b||b.disabled)return;const {id,action}=b.dataset;let changed=false;const before=M.bouquetSnapshot(state);
  if(action==="plant")changed=M.plant(state,id);
@@ -282,13 +301,13 @@ async function start(){
  document.title=copy.brand;document.querySelectorAll("[data-copy]").forEach(n=>{const v=copy[n.dataset.copy];if(typeof v==="string")n.textContent=v;});
  for(const attr of ["aria-label","alt","title"]){document.querySelectorAll("[data-copy-"+attr+"]").forEach(n=>{const v=copy[n.getAttribute("data-copy-"+attr)];if(typeof v==="string")n.setAttribute(attr,v);});}
  try{const preview=localStorage.getItem(KEY);state=M.normalize(JSON.parse(preview===null?(localStorage.getItem(LEGACY_KEY)||"null"):preview));if(preview===null)persist();}catch{storageOK=false;}
- fillOptions("wrap",copy.wraps);fillOptions("ribbon",copy.ribbons);fillOptions("paperStyle",copy.paperStyles);fillOptions("ribbonStyle",copy.ribbonStyles);fillOptions("ribbonMaterial",copy.ribbonMaterials);
+ initMaterialColors();fillOptions("paperStyle",copy.paperStyles);fillOptions("ribbonStyle",copy.ribbonStyles);fillOptions("ribbonMaterial",copy.ribbonMaterials);
  for(const kind of M.foliageKinds){const label=node("label","foliage-option");label.htmlFor="foliage-"+kind;label.append(node("span","",copy.foliageNames[kind]));const select=node("select","");select.id="foliage-"+kind;select.setAttribute("aria-label",copy.foliageNames[kind]);for(let i=0;i<=M.foliageLimits[kind];i++){const option=node("option","",i?String(i):copy.foliageNone);option.value=String(i);select.append(option);}label.append(select);el("foliageOptions").append(label);select.addEventListener("change",()=>bouquetChange(()=>M.setFoliage(state,kind,Number(select.value))));}
  const hero=el("heroFlowers");hero.innerHTML=M.originalSpecies.map((id,i)=>'<g transform="translate('+[54,105,139,232,270,311][i]+' '+[292,283,282,281,290,295][i]+') scale('+[.68,.58,.46,.48,.64,.72][i]+')">'+M.flowerMarkup({id,seed:M.seedFor(id),stage:4})+'</g>').join("");
  const room=el("workroomFlowers");room.innerHTML=M.originalSpecies.map((id,i)=>'<g transform="translate('+[74,145,214,526,595,667][i]+' 159) scale(.66)">'+M.flowerMarkup({id,seed:M.seedFor(id),stage:4})+'</g>').join("");
  el("bouquetHelp").addEventListener("click",()=>{cancelDrag(true);const dialog=el("helpDialog");if(!dialog.open)dialog.showModal();});el("closeHelp").addEventListener("click",()=>el("helpDialog").close());
- el("plants").addEventListener("click",act);el("flowerTray").addEventListener("click",act);el("plants").addEventListener("change",recolor);el("flowerTray").addEventListener("change",recolor);
- for(const key of ["paperStyle","ribbonStyle","ribbonMaterial","wrap","ribbon","greenery"]){const control=el(key);const preview=()=>{if(key!=="greenery"&&state.bouquet.length&&!state.wrapped&&!editMode){paperPreview=true;updatePreview();}};control.addEventListener("focus",preview);control.addEventListener("change",()=>{if(key!=="greenery"&&!state.wrapped&&!editMode)paperPreview=true;const changed=bouquetChange(()=>{state[key]=key==="greenery"?control.checked:control.value;});if(!changed)updatePreview();});}
+ el("plants").addEventListener("click",act);el("flowerTray").addEventListener("click",act);el("plants").addEventListener("click",recolor);el("flowerTray").addEventListener("click",recolor);
+ for(const key of ["paperStyle","ribbonStyle","ribbonMaterial","greenery"]){const control=el(key);const preview=()=>{if(key!=="greenery"&&state.bouquet.length&&!state.wrapped&&!editMode){paperPreview=true;updatePreview();}};control.addEventListener("focus",preview);control.addEventListener("change",()=>{if(key!=="greenery"&&!state.wrapped&&!editMode)paperPreview=true;const changed=bouquetChange(()=>{state[key]=key==="greenery"?control.checked:control.value;});if(!changed)updatePreview();});}
  el("wrapBouquet").addEventListener("click",()=>{paperPreview=false;bouquetChange(()=>M.setWrapped(state,!state.wrapped),{action:"wrap"});});
  el("editPosition").addEventListener("click",()=>{if(state.wrapped||!state.bouquet.length)return;cancelDrag();paperPreview=false;editMode=!editMode;updatePreview();});
  el("positionFlower").addEventListener("change",()=>{cancelDrag();selectedFlower=el("positionFlower").value;updatePreview();});

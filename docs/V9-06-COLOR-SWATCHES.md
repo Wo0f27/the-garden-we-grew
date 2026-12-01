@@ -1,0 +1,3 @@
+# V9.6 — Color swatch controls
+
+Owner requested buttons instead of color dropdowns, 2026-12-01. Nursery flower colors, individual bouquet stem colors, wrapping colors and ribbon colors now use visible swatch buttons. Actual model palettes supply the color, selected name is visible and selected button has a ring/checkmark plus aria-pressed. Each button is 44×44 CSS pixels; wrapping is responsive. Other options remain dropdowns. Existing model, save schema, personalized copy, collection, paper preview, undo/redo and export logic unchanged. Browser QA converted to clicks and checks selected states, independent stem color and touch size. New browser run pending. Production remains untouched.
