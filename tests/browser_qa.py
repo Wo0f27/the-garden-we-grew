@@ -46,6 +46,13 @@ def go(page,source,destination):
 def plant(page, id, count=4):
     click(page, f'#plants button[data-id="{id}"][data-action="plant"]')
     for _ in range(count): click(page, f'#plants button[data-id="{id}"][data-action="water"]')
+def studio(page, name):
+    tab=page.locator('#studio-tab-'+name)
+    tab.click()
+    expect(tab).to_have_attribute("aria-pressed","true")
+    expect(page.locator('#studio-'+name)).to_be_visible()
+    assert page.locator(".studio-panel:visible").count()==1
+
 def journey(browser,name,width,height,mobile=False,reduce="reduce"):
     context=browser.new_context(viewport={"width":width,"height":height},is_mobile=mobile,has_touch=mobile,device_scale_factor=1,reduced_motion=reduce,accept_downloads=True)
     page=context.new_page()
@@ -56,7 +63,7 @@ def journey(browser,name,width,height,mobile=False,reduce="reduce"):
     page.route(PEACH_GIF,lambda route:route.fulfill(status=200,content_type="image/gif",body=PEACH_FIXTURE))
     page.goto(url,wait_until="networkidle")
     expect(page.locator("#app")).to_be_visible()
-    expect(page.locator(".preview-mark")).to_have_text("V9.8 preview")
+    expect(page.locator(".preview-mark")).to_have_text("V9.9 preview")
     expect(page.locator("select[data-color-id],select#wrap,select#ribbon")).to_have_count(0)
     expect(page.locator(".edition")).to_have_count(0)
     expect(page.locator("#app footer")).to_have_count(0)
@@ -170,9 +177,18 @@ def journey(browser,name,width,height,mobile=False,reduce="reduce"):
         expect(page.locator("#petalTransition")).to_be_hidden()
     expect(page.locator("#arrangement")).to_have_count(0)
     expect(page.locator(".florist-room #bouquetArt")).to_be_visible()
+    studio(page,"flowers")
+    click(page,'#flowerFilters button[data-flower-filter="original"]')
+    assert page.locator('#flowerTray .tray-flower:visible').count()==6
+    click(page,'#flowerFilters button[data-flower-filter="extended"]')
+    assert page.locator('#flowerTray .tray-flower:visible').count()==12
+    click(page,'#flowerFilters button[data-flower-filter="all"]')
     for id in SPECIES: click(page,f'#flowerTray button[data-id="{id}"][data-action="add"]')
     assert len(saved(page)["bouquet"])==6
     original_order=saved(page)["bouquet"]
+    click(page,'#flowerFilters button[data-flower-filter="selected"]')
+    assert page.locator("#flowerTray .tray-flower:visible").count()==6
+    click(page,'#flowerFilters button[data-flower-filter="all"]')
     click(page,"#bouquetHelp")
     expect(page.locator("#helpDialog")).to_be_visible()
     click(page,"#closeHelp")
@@ -200,6 +216,7 @@ def journey(browser,name,width,height,mobile=False,reduce="reduce"):
         assert page.locator("#greenhouse").evaluate("""el=>{const p=el.querySelector(".live-workbench"),r=el.getBoundingClientRect(),b=p.getBoundingClientRect(),bg=getComputedStyle(p).backgroundColor;const hit=(x,y)=>p.contains(document.elementFromPoint(x,y));return el.scrollTop>0&&Math.abs(b.top-r.top-el.clientTop)<=2&&Math.abs(b.left-r.left-el.clientLeft)<=1&&Math.abs(b.width-el.clientWidth)<=1&&bg==="rgb(245, 237, 222)"&&hit(b.left+1,b.top+1)&&hit(b.right-2,b.top+1)}"""), "sticky preview leaves an exposed scrolling gap"
         page.locator("#greenhouse").screenshot(path=str(OUT/(name+"-workbench-pinned.png")),animations="disabled")
     click(page,"#editPosition")
+    expect(page.locator("#studio-arrange")).to_be_visible()
     expect(page.locator("#bouquetArt .flower-handle")).to_have_count(6)
     page.locator("#positionFlower").select_option("rose")
     click(page,"#tiltRight")
@@ -225,6 +242,7 @@ def journey(browser,name,width,height,mobile=False,reduce="reduce"):
         page.mouse.move(x,y); page.mouse.down(); page.mouse.move(x+30,y-20,steps=6); page.mouse.up()
     assert "rose" in saved(page)["placements"], "pointer move did not commit"
     click(page,"#editPosition")
+    studio(page,"materials")
     click(page,'#wrap button[data-color-value="blush"]')
     assert saved(page)["wrap"]=="blush", "wrapping swatch click did not commit"
     expect(page.locator('#wrap button[data-color-value="blush"]')).to_have_attribute("aria-pressed","true")
@@ -234,6 +252,7 @@ def journey(browser,name,width,height,mobile=False,reduce="reduce"):
     assert not saved(page)["wrapped"]
     expect(page.locator("#paperPreviewStatus")).to_be_visible()
     expect(page.locator("#bouquetArt .wrap-left")).to_be_visible()
+    studio(page,"keepsakes")
     click(page,"#wrapBouquet")
     assert saved(page)["wrapped"]
     expect(page.locator("#paperPreviewStatus")).to_be_hidden()
@@ -243,12 +262,15 @@ def journey(browser,name,width,height,mobile=False,reduce="reduce"):
         assert part.evaluate("""el=>{const b=el.getBoundingClientRect(),s=getComputedStyle(el);return b.width>3&&b.height>3&&s.opacity==="1"&&s.animationName==="none"}"""),layer
     assert page.locator("#bouquetArt .wrap-left path").first.get_attribute("fill")=="#e3b6bd"
     expect(page.locator("#bouquetArt #paperPattern")).to_have_count(1)
+    studio(page,"keepsakes")
     click(page,"#wrapBouquet")
     expect(page.locator("#bouquetArt .wrap-left")).to_have_count(0)
+    studio(page,"keepsakes")
     click(page,"#wrapBouquet")
     expect(page.locator("#bouquetArt .wrap-left")).to_be_visible()
     expect(page.locator("#editPosition")).to_be_disabled()
     page.locator("#bouquetArt").screenshot(path=str(OUT/(name+"-bouquet.png")),animations="disabled")
+    studio(page,"keepsakes")
     with page.expect_download() as dl: click(page,"#svg")
     svg_file=OUT/(name+".svg"); dl.value.save_as(str(svg_file))
     svg=svg_file.read_text()
@@ -366,6 +388,7 @@ def expansion_pilot(browser):
     expect(page.locator('#bouquetArt [data-flower="rose~2"] [fill="#fff4db"]').first).to_be_visible()
     assert len(saved(page)["bouquet"])==12
     assert saved(page)["foliage"]=={"classic":4,"eucalyptus":0,"fern":0,"olive":0,"ruscus":0}
+    studio(page,"foliage")
     page.locator("#foliage-classic").select_option("0")
     for id,count in [("eucalyptus",2),("fern",3),("olive",1),("ruscus",2)]:
         page.locator("#foliage-"+id).select_option(str(count))
@@ -375,6 +398,7 @@ def expansion_pilot(browser):
     page.locator("#greenery").check();expect(page.locator("#bouquetArt [data-foliage]")).to_have_count(8)
     click(page,"#undoBouquet");expect(page.locator("#bouquetArt [data-foliage]")).to_have_count(0)
     click(page,"#redoBouquet");expect(page.locator("#bouquetArt [data-foliage]")).to_have_count(8)
+    studio(page,"arrange")
     page.locator("#arrangementStyle").select_option("compact")
     assert saved(page)["arrangement"]=="compact"
     page.locator("#positionScope").select_option("foliage")
@@ -396,6 +420,7 @@ def expansion_pilot(browser):
     cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
     assert saved(page)["foliagePlacements"]["fol-eucalyptus~2"]!=prior
     click(page,"#editPosition");page.locator("#positionScope").select_option("flowers")
+    studio(page,"materials")
     click(page,'#wrap button[data-color-value="lavender"]');page.locator("#paperStyle").select_option("gingham")
     page.locator('#ribbon button[data-color-value="wine"]').focus()
     page.keyboard.press("Enter")
@@ -407,18 +432,25 @@ def expansion_pilot(browser):
     expect(page.locator("#wrap button")).to_have_count(8);expect(page.locator("#ribbon button")).to_have_count(8)
     fit(page)
     assert not saved(page)["wrapped"]
+    studio(page,"keepsakes")
     click(page,"#wrapBouquet")
     expect(page.locator("#bouquetArt .wrap-left path").first).to_have_attribute("fill","#c9bdd9")
     expect(page.locator("#bouquetArt .bouquet-heads [data-flower]")).to_have_count(12)
     expect(page.locator("#bouquetArt .bouquet-interior")).to_have_attribute("clip-path","url(#bouquetMouth)")
+    studio(page,"keepsakes")
     click(page,"#wrapBouquet")
+    studio(page,"arrange")
     page.locator("#arrangementStyle").select_option("cascade")
     assert saved(page)["arrangement"]=="cascade"
+    studio(page,"keepsakes")
     click(page,"#wrapBouquet")
     expect(page.locator("#bouquetArt .bouquet-heads [data-flower]")).to_have_count(12)
     expect(page.locator("#bouquetArt .bouquet-interior")).to_have_attribute("clip-path","url(#bouquetMouth)")
+    studio(page,"accessories")
     page.locator("#accessoryCard").select_option("blush")
     page.locator("#accessoryCardText").fill("For you & <love>")
+    studio(page,"foliage");studio(page,"accessories")
+    expect(page.locator("#accessoryCardText")).to_have_value("For you & <love>")
     page.locator("#accessoryTag").select_option("sage")
     page.locator("#accessoryTagText").fill("Always")
     page.locator("#accessoryTrim").select_option("ivory")
@@ -438,6 +470,7 @@ def expansion_pilot(browser):
     click(page,"#undoBouquet");assert saved(page)["accessories"]["card"]=="blush"
     fit(page)
     page.locator("#bouquetArt").screenshot(path=str(OUT/"v9-accessories.png"),animations="disabled")
+    studio(page,"keepsakes")
     with page.expect_download() as dl: click(page,"#svg")
     dest=OUT/"v9-floristry.svg";dl.value.save_as(str(dest));out=dest.read_text();assert 'data-foliage="eucalyptus"' in out and 'id="ribbonTexture"' in out and 'id="paperPattern"' in out and 'data-foliage-instance' not in out and 'position-handles' not in out
     assert 'class="bouquet-message-card"' in out and '&amp;' in out and '&lt;love&gt;' in out and 'class="bouquet-pearl-accents"' in out
@@ -451,7 +484,11 @@ def expansion_pilot(browser):
     assert saved(page)["collection"][0]["name"]=="First bouquet"
     first=saved(page)["collection"][0]["snapshot"]
     expect(page.locator("#collectionPreview")).to_be_visible()
+    expect(page.locator("#collectionGallery .collection-thumb")).to_have_count(1)
+    page.wait_for_function("()=>[...document.querySelectorAll(\'#collectionGallery img\')].every(i=>i.complete&&i.naturalWidth>0)")
     click(page,"#collectionDuplicate");assert len(saved(page)["collection"])==2
+    expect(page.locator('#collectionGallery button[data-collection-id="b2"]')).to_have_attribute("aria-pressed","true")
+    expect(page.locator("#collectionGallery .collection-thumb")).to_have_count(2)
     page.locator("#collectionName").fill("Second bouquet");click(page,"#collectionRename")
     assert saved(page)["collection"][1]["name"]=="Second bouquet"
     with page.expect_download() as dl: click(page,"#collectionSvg")
@@ -459,14 +496,17 @@ def expansion_pilot(browser):
     click(page,"#collectionPng");expect(page.locator("#savedBouquetImage")).to_be_visible();page.wait_for_function("()=>document.querySelector('#savedBouquetImage').naturalWidth===1200")
     click(page,"#closeImageDialog");expect(page.locator("#collectionDialog")).to_be_visible()
     click(page,"#closeCollection")
+    studio(page,"materials")
     click(page,'#wrap button[data-color-value="kraft"]')
     assert saved(page)["collection"][0]["snapshot"]==first
-    click(page,"#openCollection");page.locator("#collectionList").select_option("b1")
+    studio(page,"keepsakes")
+    click(page,"#openCollection");click(page,'#collectionGallery button[data-collection-id="b1"]')
     page.once("dialog",lambda d:d.accept());click(page,"#collectionRestore")
     assert all(saved(page)[k]==v for k,v in first.items())
     click(page,"#undoBouquet");assert saved(page)["wrap"]=="kraft"
     click(page,"#redoBouquet");assert saved(page)["wrap"]==first["wrap"]
-    click(page,"#openCollection");page.locator("#collectionList").select_option("b2")
+    studio(page,"keepsakes")
+    click(page,"#openCollection");click(page,'#collectionGallery button[data-collection-id="b2"]')
     page.once("dialog",lambda d:d.accept());click(page,"#collectionDelete");assert len(saved(page)["collection"])==1
     click(page,"#closeCollection");snapshot=saved(page)
     page.reload(wait_until="networkidle");expect(page.locator("#app")).to_be_visible();assert saved(page)==snapshot
@@ -474,7 +514,7 @@ def expansion_pilot(browser):
     page.once("dialog",lambda d:d.accept());click(page,"#reset")
     page.reload(wait_until="networkidle");expect(page.locator("#app")).to_be_visible();assert saved(page)["plants"]=={}
     assert saved(page)["collection"]==snapshot["collection"]
-    click(page,"#openGate");go(page,"gardenPath","nursery");go(page,"nursery","glassEntrance");click(page,"#glassDoor");click(page,"#openCollection")
+    click(page,"#openGate");go(page,"gardenPath","nursery");go(page,"nursery","glassEntrance");click(page,"#glassDoor");studio(page,"keepsakes");click(page,"#openCollection")
     expect(page.locator("#collectionRestore")).to_be_disabled();expect(page.locator("#collectionSvg")).to_be_enabled();expect(page.locator("#collectionPreview")).to_be_visible()
     click(page,"#closeCollection");expect(page.locator("#openLetter")).to_be_disabled()
     assert page.evaluate("(key)=>JSON.parse(localStorage.getItem(key))",LEGACY_KEY)==legacy
@@ -515,6 +555,35 @@ def structure_review(browser):
     context.close()
     print("Structure review: 27 rendered arrangement samples captured.",flush=True)
 
+def gallery_review(browser):
+    context=browser.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,reduced_motion="reduce")
+    page=context.new_page()
+    page.goto(url,wait_until="networkidle")
+    expect(page.locator("#app")).to_be_visible()
+    page.evaluate("""()=>{const M=GardenModel,s=M.fresh();M.plant(s,'rose');for(let i=0;i<4;i++)M.water(s,'rose');M.add(s,'rose');M.setWrapped(s,true);for(let i=1;i<=7;i++)M.saveCollection(s,'Bouquet '+i);localStorage.setItem('the-garden-we-grew-v9-preview',JSON.stringify(s));}""")
+    page.reload(wait_until="networkidle");expect(page.locator("#app")).to_be_visible()
+    click(page,"#openGate");go(page,"gardenPath","nursery");go(page,"nursery","glassEntrance");click(page,"#glassDoor")
+    studio(page,"keepsakes")
+    before=saved(page)
+    click(page,"#openCollection")
+    expect(page.locator("#collectionGallery .collection-card")).to_have_count(6)
+    expect(page.locator("#collectionPage")).to_have_text("1 / 2")
+    click(page,"#collectionNext")
+    expect(page.locator("#collectionGallery .collection-card")).to_have_count(1)
+    expect(page.locator("#collectionPage")).to_have_text("2 / 2")
+    expect(page.locator('#collectionGallery button[data-collection-id="b7"]')).to_have_attribute("aria-pressed","true")
+    click(page,"#collectionPrev")
+    expect(page.locator("#collectionGallery .collection-card")).to_have_count(6)
+    click(page,'#collectionGallery button[data-collection-id="b3"]')
+    expect(page.locator("#collectionName")).to_have_value("Bouquet 3")
+    expect(page.locator("#collectionPreview")).to_have_attribute("alt","Preview of Bouquet 3")
+    page.wait_for_function("()=>[...document.querySelectorAll('#collectionGallery img,#collectionPreview')].every(i=>i.complete&&i.naturalWidth>0)")
+    page.locator("#collectionDialog").screenshot(path=str(OUT/"v9-gallery-mobile.png"),animations="disabled")
+    assert saved(page)==before
+    click(page,"#closeCollection");fit(page)
+    context.close()
+    print("V9.9 gallery: paging, thumbnails, selection and no save mutation PASS.",flush=True)
+
 try:
     with sync_playwright() as p:
         chrome=os.environ.get("GARDEN_QA_CHROME")
@@ -526,6 +595,7 @@ try:
         expansion_pilot(browser)
         catalog_review(browser)
         structure_review(browser)
+        gallery_review(browser)
         browser.close()
     print("Browser QA PASS; screenshots and exports:",OUT,flush=True)
 finally:

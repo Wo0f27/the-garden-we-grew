@@ -290,6 +290,28 @@ window.GARDEN_TEXT = {
   accessoryFillerKinds: {none:"None",wheat:"Dried wheat",berries:"Blush berries",goldtwig:"Golden twigs"},
   accessoryFillerCounts: {"1":"1 sprig","2":"2 sprigs","3":"3 sprigs","4":"4 sprigs"},
 
+  // V9.9 · STUDIO NAVIGATION AND COLLECTION GALLERY
+  studioNavLabel: "Greenhouse tools",
+  studioFlowersLabel: "Flowers",
+  studioArrangeLabel: "Arrange",
+  studioMaterialsLabel: "Wrap",
+  studioFoliageLabel: "Foliage",
+  studioAccessoriesLabel: "Extras",
+  studioKeepsakesLabel: "Save",
+  studioMaterialsTitle: "Paper and ribbon",
+  studioKeepsakesTitle: "Finish and keep your bouquet",
+  flowerFilterLabel: "Filter flower tray",
+  flowerFilters: {all:"All flowers",selected:"In bouquet",ready:"Ready to add",original:"Original six",extended:"Extended nursery"},
+  flowerGroupSelected: "Your bouquet",
+  flowerGroupOriginal: "Original six",
+  flowerGroupExtended: "Extended nursery",
+  flowerFilterEmpty: "No flowers match this filter yet.",
+  collectionPrev: "Previous",
+  collectionNext: "Next",
+  collectionPage: "{page} / {total}",
+  collectionThumbnailAlt: "Preview of {name}",
+  collectionSelected: "Selected",
+
   // =====================================================================
   // 12 · ACCESSIBILITY DESCRIPTIONS (normally leave these alone)
   // =====================================================================
