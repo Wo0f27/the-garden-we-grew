@@ -49,3 +49,6 @@
 
 /* V9.3: compact independent foliage quantity controls. */
 .foliage-fieldset{min-width:0;margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}.foliage-fieldset legend{padding:0 6px;font:1rem Georgia,serif;color:var(--forest)}.foliage-fieldset>.check{margin:0}.foliage-fieldset>p{font-size:.76rem;line-height:1.4;margin:4px 0 8px}.foliage-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}.bouquet-controls .foliage-option{display:flex!important;flex-direction:column;gap:3px;min-width:0;margin:0!important;font-size:.75rem!important}.foliage-option select{min-height:44px;font-size:.83rem}.foliage-option select:disabled{opacity:.48}.foliage-fieldset #foliageTotal{margin:9px 0 0;color:var(--forest)}@media(max-width:340px){.foliage-fieldset{padding:8px}.foliage-options{gap:5px}}
+
+/* V9.4: distinguish foliage editing markers; separate target selector. */
+.foliage-handle .handle-ring{fill:#e3edd6;stroke:#526e55}.foliage-handle.selected .handle-ring{fill:#b9d4a9;stroke:#426747;stroke-width:2.4}.position-panel #arrangementStyle,.position-panel #positionScope{margin-bottom:7px}.position-panel #arrangementStyle+p{margin:0 0 10px;font-size:.75rem}

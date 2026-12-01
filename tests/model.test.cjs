@@ -84,3 +84,15 @@ console.log("Prototype 07 position bounds, exact head inverse, migration, export
  for(const wrap of Object.keys(M.wraps))for(const ribbon of Object.keys(M.ribbons))for(const paperStyle of M.paperStyles){s.wrap=wrap;s.ribbon=ribbon;s.paperStyle=paperStyle;const out=M.bouquetSvg(s,"QA");assert.ok(out.includes(M.wraps[wrap])&&out.includes(M.ribbons[ribbon])&&!/NaN|Infinity|undefined/.test(out));}
  console.log("V9.3 foliage counts, migration, history, distinct material geometry and 448 color/pattern combinations PASS.");
 }
+
+// V9.4: presets and independently positioned foliage, history and export isolation.
+{
+ const s=M.fresh();for(const id of ["rose","lily","orchid"]){M.plant(s,id);for(let i=0;i<4;i++)M.water(s,id);M.add(s,id);}M.setFoliage(s,"eucalyptus",2);M.setFoliage(s,"fern",2);
+ const before=M.bouquetSnapshot(s),original=M.bouquetSvg(s,"QA"),layouts=new Set();for(const style of M.arrangementStyles){M.setArrangement(s,style);layouts.add(JSON.stringify(M.bouquetLayout(s.bouquet,s.placements,s.arrangement)));}assert.equal(layouts.size,4);
+ const id="fol-eucalyptus~2",item=M.foliageLayout(s).find(x=>x.id===id),head=M.foliageHead(item);assert.deepEqual(M.foliagePlacementFromHead(item,head.x,head.y),{angle:item.angle,scale:item.scale});assert.equal(M.setFoliagePlacement(s,id,{angle:-999,scale:999}),true);assert.deepEqual(s.foliagePlacements[id],{angle:-58,scale:1.45});assert.equal(M.setFoliagePlacement(s,"unknown",{angle:0,scale:1}),false);assert.equal(M.setFoliagePlacement(s,id,{angle:NaN,scale:1}),false);
+ const positioned=M.bouquetSnapshot(s),svg=M.bouquetSvg(s,"QA");assert.ok(svg.includes("rotate(-58) scale(1.45)"));assert.ok(!svg.includes("data-foliage-instance"));assert.ok(M.bouquetSvg(s,"QA",{workbench:true}).includes('data-foliage-instance="'+id+'"'));assert.deepEqual(M.normalize(JSON.parse(JSON.stringify(s))),s);
+ s.greenery=false;assert.equal(M.foliageLayout(s).length,0);assert.deepEqual(M.normalize(s).foliagePlacements,s.foliagePlacements);s.greenery=true;M.setFoliage(s,"eucalyptus",1);assert.equal(s.foliagePlacements[id],undefined);M.restoreBouquet(s,positioned);assert.deepEqual(M.bouquetSnapshot(s),positioned);
+ assert.equal(M.clearFoliagePlacement(s,id),true);assert.equal(M.clearFoliagePlacement(s,id),false);M.restoreBouquet(s,positioned);assert.equal(M.autoArrange(s),true);assert.equal(s.arrangement,"original");assert.deepEqual(s.foliagePlacements,{});M.restoreBouquet(s,before);assert.equal(M.bouquetSvg(s,"QA"),original);
+ const invalid=M.normalize({...s,arrangement:"invalid",foliagePlacements:{"fol-eucalyptus~2":{angle:999,scale:-1},"fol-fern~9":{angle:0,scale:1}}});assert.equal(invalid.arrangement,"original");assert.deepEqual(invalid.foliagePlacements,{"fol-eucalyptus~2":{angle:58,scale:1}});
+ console.log("V9.4 arrangement presets, independent foliage positioning, migration, history and cleanup PASS.");
+}

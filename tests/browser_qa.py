@@ -366,6 +366,26 @@ def expansion_pilot(browser):
     page.locator("#greenery").check();expect(page.locator("#bouquetArt [data-foliage]")).to_have_count(8)
     click(page,"#undoBouquet");expect(page.locator("#bouquetArt [data-foliage]")).to_have_count(0)
     click(page,"#redoBouquet");expect(page.locator("#bouquetArt [data-foliage]")).to_have_count(8)
+    page.locator("#arrangementStyle").select_option("compact")
+    assert saved(page)["arrangement"]=="compact"
+    page.locator("#positionScope").select_option("foliage")
+    click(page,"#editPosition")
+    expect(page.locator("#bouquetArt .foliage-handle")).to_have_count(8)
+    page.locator("#positionFlower").select_option("fol-eucalyptus~2")
+    click(page,"#tiltLeft")
+    prior=saved(page)["foliagePlacements"]["fol-eucalyptus~2"]
+    click(page,"#undoBouquet");assert "fol-eucalyptus~2" not in saved(page)["foliagePlacements"]
+    click(page,"#redoBouquet");assert saved(page)["foliagePlacements"]["fol-eucalyptus~2"]==prior
+    handle=page.locator('#bouquetArt [data-handle="fol-eucalyptus~2"] .handle-ring')
+    handle.scroll_into_view_if_needed();page.wait_for_timeout(450)
+    box=handle.bounding_box();assert box
+    x,y=box["x"]+box["width"]/2,box["y"]+box["height"]/2
+    cdp=context.new_cdp_session(page)
+    cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y}]})
+    for i in range(1,5): cdp.send("Input.dispatchTouchEvent",{"type":"touchMove","touchPoints":[{"x":x-3*i,"y":y-2*i}]})
+    cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+    assert saved(page)["foliagePlacements"]["fol-eucalyptus~2"]!=prior
+    click(page,"#editPosition");page.locator("#positionScope").select_option("flowers")
     page.locator("#wrap").select_option("lavender");page.locator("#paperStyle").select_option("gingham")
     page.locator("#ribbon").select_option("wine");page.locator("#ribbonStyle").select_option("double");page.locator("#ribbonMaterial").select_option("lace")
     expect(page.locator("#bouquetArt #paperPattern")).to_have_count(1);expect(page.locator("#bouquetArt #ribbonTexture")).to_have_count(1)
@@ -373,7 +393,7 @@ def expansion_pilot(browser):
     click(page,"#wrapBouquet")
     expect(page.locator("#bouquetArt .wrap-left path").first).to_have_attribute("fill","#c9bdd9")
     with page.expect_download() as dl: click(page,"#svg")
-    dest=OUT/"v9-floristry.svg";dl.value.save_as(str(dest));out=dest.read_text();assert 'data-foliage="eucalyptus"' in out and 'id="ribbonTexture"' in out and 'id="paperPattern"' in out
+    dest=OUT/"v9-floristry.svg";dl.value.save_as(str(dest));out=dest.read_text();assert 'data-foliage="eucalyptus"' in out and 'id="ribbonTexture"' in out and 'id="paperPattern"' in out and 'data-foliage-instance' not in out and 'position-handles' not in out
     page.locator("#bouquetArt").screenshot(path=str(OUT/"v9-floristry.png"),animations="disabled")
     stats=page.evaluate("""()=>{const svg=document.querySelector('#bouquetArt svg'),start=performance.now();for(let i=0;i<20;i++)GardenModel.bouquetSvg(JSON.parse(localStorage.getItem('the-garden-we-grew-v9-preview')),'QA');return {bytes:new TextEncoder().encode(svg.outerHTML).length,paths:svg.querySelectorAll('path').length,avgRenderMs:(performance.now()-start)/20}}""")
     click(page,"#png");expect(page.locator("#savedBouquetImage")).to_be_visible();page.wait_for_function("()=>document.querySelector('#savedBouquetImage').naturalWidth===1200")
