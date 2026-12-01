@@ -63,7 +63,7 @@ def journey(browser,name,width,height,mobile=False,reduce="reduce"):
     page.route(PEACH_GIF,lambda route:route.fulfill(status=200,content_type="image/gif",body=PEACH_FIXTURE))
     page.goto(url,wait_until="networkidle")
     expect(page.locator("#app")).to_be_visible()
-    expect(page.locator(".preview-mark")).to_have_text("V9.9 preview")
+    expect(page.locator(".preview-mark")).to_have_text("V9.10 preview")
     expect(page.locator("select[data-color-id],select#wrap,select#ribbon")).to_have_count(0)
     expect(page.locator(".edition")).to_have_count(0)
     expect(page.locator("#app footer")).to_have_count(0)
@@ -584,6 +584,52 @@ def gallery_review(browser):
     context.close()
     print("V9.9 gallery: paging, thumbnails, selection and no save mutation PASS.",flush=True)
 
+def atmosphere_review(browser):
+    context=browser.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,reduced_motion="reduce")
+    page=context.new_page()
+    errors=[]
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.goto(url,wait_until="networkidle");expect(page.locator("#app")).to_be_visible()
+    before=saved(page)
+    original_sky=page.locator("#pathSky stop").first.evaluate("el=>getComputedStyle(el).stopColor")
+    baseline=page.evaluate("""()=>{const s=GardenModel.fresh();GardenModel.plant(s,'rose');for(let i=0;i<4;i++)GardenModel.water(s,'rose');GardenModel.add(s,'rose');GardenModel.setWrapped(s,true);return GardenModel.bouquetSvg(s,'QA')}""")
+    click(page,"#openAtmosphere");expect(page.locator("#atmosphereDialog")).to_be_visible()
+    for time in ["morning","afternoon","sunset","night"]:
+        click(page,'#atmosphereTimes button[data-atmosphere-value="'+time+'"]')
+        expect(page.locator("body")).to_have_attribute("data-garden-time",time)
+        assert page.locator("#pathSky stop").first.evaluate("el=>getComputedStyle(el).stopColor")!=original_sky
+    click(page,'#atmosphereWeathers button[data-atmosphere-value="rain"]')
+    page.locator("#atmosphereLanterns").check();page.locator("#atmosphereBunting").check();page.locator("#atmosphereMotion").check()
+    expect(page.locator("body")).to_have_attribute("data-garden-weather","rain")
+    click(page,"#closeAtmosphere")
+    assert saved(page)==before
+    click(page,"#openGate")
+    expect(page.locator("#gardenPath")).to_be_visible()
+    expect(page.locator("#pathAtmosphereWeather .rain-streak")).to_have_count(28)
+    assert page.locator("#pathAtmosphereWeather .rain-streak").first.evaluate("el=>getComputedStyle(el).animationName")== "none"
+    assert page.locator("#pathAtmosphereDecor").locator("g").count()>0
+    page.locator("#gardenPath .scene-picture").screenshot(path=str(OUT/"v9-atmosphere-night-rain.png"),animations="disabled")
+    go(page,"gardenPath","nursery");go(page,"nursery","glassEntrance");click(page,"#glassDoor")
+    assert page.locator(".room-backdrop").evaluate("el=>getComputedStyle(el).filter")!="none"
+    assert page.locator("#bouquetArt").evaluate("el=>getComputedStyle(el).filter")=="none"
+    assert page.evaluate("""()=>{const s=GardenModel.fresh();GardenModel.plant(s,'rose');for(let i=0;i<4;i++)GardenModel.water(s,'rose');GardenModel.add(s,'rose');GardenModel.setWrapped(s,true);return GardenModel.bouquetSvg(s,'QA')}""")==baseline
+    expect(page.locator("#openLetter")).to_be_disabled()
+    page.reload(wait_until="networkidle");expect(page.locator("#app")).to_be_visible()
+    expect(page.locator("body")).to_have_attribute("data-garden-time","night")
+    expect(page.locator("body")).to_have_attribute("data-garden-weather","rain")
+    click(page,"#openAtmosphere");expect(page.locator("#atmosphereLanterns")).to_be_checked()
+    click(page,'#atmosphereWeathers button[data-atmosphere-value="mist"]')
+    expect(page.locator("#pathAtmosphereWeather .weather-mist")).to_have_count(1)
+    click(page,"#resetAtmosphere");click(page,"#closeAtmosphere")
+    expect(page.locator("body")).to_have_attribute("data-garden-time","original")
+    expect(page.locator("body")).to_have_attribute("data-garden-weather","clear")
+    assert page.locator("#pathSky stop").first.evaluate("el=>getComputedStyle(el).stopColor")==original_sky
+    assert page.locator("#pathAtmosphereDecor").locator("g").count()==0
+    assert saved(page)==before
+    fit(page);assert not errors,errors
+    context.close()
+    print("V9.10 atmosphere: five time settings, three weather states, decorations, persistence, reduced motion, original reset and export isolation PASS.",flush=True)
+
 try:
     with sync_playwright() as p:
         chrome=os.environ.get("GARDEN_QA_CHROME")
@@ -596,6 +642,7 @@ try:
         catalog_review(browser)
         structure_review(browser)
         gallery_review(browser)
+        atmosphere_review(browser)
         browser.close()
     print("Browser QA PASS; screenshots and exports:",OUT,flush=True)
 finally:

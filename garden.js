@@ -400,6 +400,74 @@ function initAccessories(){
  });
 }
 function fillOptions(id,options){for(const [value,label] of Object.entries(options)){const o=node("option","",label);o.value=value;el(id).append(o);}}
+// V9.10 environmental preferences are isolated from bouquet state and exports.
+const ATMOSPHERE_KEY=KEY+"-atmosphere";
+const atmosphereTimes=["original","morning","afternoon","sunset","night"],atmosphereWeathers=["clear","rain","mist"];
+let atmosphere={time:"original",weather:"clear",lanterns:false,bunting:false,still:false};
+function normalizeAtmosphere(input){
+ const a=input&&typeof input==="object"?input:{};
+ return {time:atmosphereTimes.includes(a.time)?a.time:"original",weather:atmosphereWeathers.includes(a.weather)?a.weather:"clear",lanterns:a.lanterns===true,bunting:a.bunting===true,still:a.still===true};
+}
+function atmosphereSky(time,x,y,width){
+ if(time==="original")return "";
+ if(time==="night"){
+  let stars="";for(let i=0;i<20;i++){const xx=32+(i*83+11)%(width-64),yy=23+(i*37)%105;stars+='<circle cx="'+xx+'" cy="'+yy+'" r="'+(i%5===0?1.8:1.05)+'" fill="#f6f0d8" opacity="'+(i%3===0?".95":".66")+'"/>';}
+  return stars+'<circle cx="'+x+'" cy="'+y+'" r="30" fill="#e5e9dc" opacity=".13"/><path d="M'+x+' '+(y-24)+'a24 24 0 1 0 21 34a20 20 0 0 1 -21 -34Z" fill="#fff3cf"/>';
+ }
+ const r=time==="sunset"?34:time==="morning"?24:29,fill=time==="sunset"?"#ffce9a":time==="morning"?"#fff4cb":"#fff8dc";
+ return '<circle cx="'+x+'" cy="'+y+'" r="'+(r+16)+'" fill="'+fill+'" opacity=".18"/><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'"/>';
+}
+function atmosphereWeather(weather,w,h){
+ if(weather==="clear")return "";
+ if(weather==="mist"){
+  return '<g class="weather-mist"><ellipse cx="'+(w*.20)+'" cy="'+(h*.61)+'" rx="'+(w*.4)+'" ry="'+(h*.12)+'" fill="#edf0e6" opacity=".22"/><ellipse cx="'+(w*.78)+'" cy="'+(h*.75)+'" rx="'+(w*.43)+'" ry="'+(h*.12)+'" fill="#f4f0e5" opacity=".30"/><ellipse cx="'+(w*.41)+'" cy="'+(h*.92)+'" rx="'+(w*.5)+'" ry="'+(h*.08)+'" fill="#edf0e6" opacity=".16"/></g>';
+ }
+ let out='<g class="weather-rain" fill="none" stroke="#e5f0f2" stroke-width="1.15" stroke-linecap="round">';
+ for(let i=0;i<28;i++){const x=(i*91+19)%w,y=(i*67+7)%h,len=10+i%5*3;out+='<path class="rain-streak" d="M'+x+' '+y+'l-5 '+len+'" opacity="'+(i%3===0?".74":".47")+'" style="animation-delay:-'+(i%7*.29).toFixed(2)+'s"/>';}
+ return out+'</g>';
+}
+function gardenLantern(x,y,scale){
+ return '<g transform="translate('+x+' '+y+') scale('+scale+')"><ellipse class="lantern-glow" cy="-48" rx="34" ry="37" fill="#f8d78e" opacity=".13"/><path d="M0 0V-67M-9 0H9" stroke="#566451" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M-13 -59L0 -70L13 -59Z" fill="#65725c" stroke="#465548"/><rect x="-10" y="-59" width="20" height="24" rx="2" fill="#f8dfaa" stroke="#64715b" stroke-width="2"/><path d="M0 -58V-36M-12 -35H12" stroke="#7c876c" stroke-width="1.5"/><path d="M-3 -39Q-7 -46 0 -50Q7 -45 3 -39Z" fill="#e6ab67"/></g>';
+}
+function gardenBunting(x,y,width,depth){
+ let out='<g><path d="M'+x+' '+y+'Q'+(x+width/2)+' '+(y+depth*2)+' '+(x+width)+' '+y+'" fill="none" stroke="#8b8068" stroke-width="1.2"/>';
+ for(let i=0;i<7;i++){const t=(i+1)/8,xx=x+t*width,yy=y+4*depth*t*(1-t);out+='<path d="M'+(xx-6).toFixed(1)+' '+yy.toFixed(1)+'l12 0 -6 15Z" fill="'+["#dda8b5","#e7d4a5","#a9bc9a","#c9b8d7"][i%4]+'" stroke="#ad9a85" stroke-width=".5"/>';}
+ return out+'</g>';
+}
+function renderAtmosphere(){
+ const a=atmosphere,body=document.body;
+ // Keep the original garden styles untouched until a non-default option is chosen.
+ body.dataset.gardenTime=a.time;body.dataset.gardenWeather=a.weather;body.dataset.gardenStill=String(a.still);
+ for(const [id,w,baseX] of [["gateAtmosphereSky",360,250],["pathAtmosphereSky",600,452],["glassAtmosphereSky",600,505],["finalAtmosphereSky",600,439]]){
+  const x=a.time==="morning"?Math.round(w*.26):a.time==="afternoon"?Math.round(w*.72):baseX,y=a.time==="afternoon"?38:a.time==="sunset"?112:a.time==="night"?64:81;
+  el(id).innerHTML=atmosphereSky(a.time,x,y,w);
+ }
+ for(const [id,w,h] of [["gateAtmosphereWeather",360,330],["pathAtmosphereWeather",600,320],["glassAtmosphereWeather",600,300],["finalAtmosphereWeather",600,330]])el(id).innerHTML=atmosphereWeather(a.weather,w,h);
+ el("pathAtmosphereDecor").innerHTML=(a.lanterns?gardenLantern(232,303,.72)+gardenLantern(420,282,.60):"")+(a.bunting?gardenBunting(75,57,163,15):"");
+ el("glassAtmosphereDecor").innerHTML=(a.lanterns?gardenLantern(210,280,.77)+gardenLantern(390,280,.77):"")+(a.bunting?gardenBunting(118,104,364,19):"");
+ el("finalAtmosphereDecor").innerHTML=(a.lanterns?gardenLantern(218,316,.9)+gardenLantern(430,314,.9):"")+(a.bunting?gardenBunting(286,67,248,19):"");
+ // Indoor greenhouse lighting changes, but weather never falls onto the bouquet.
+ el("roomAtmosphereDecor").innerHTML=(a.lanterns?gardenLantern(40,182,.62)+gardenLantern(700,182,.62):"")+(a.bunting?gardenBunting(250,21,240,18):"");
+ for(const [key,id] of [["time","atmosphereTimes"],["weather","atmosphereWeathers"]])for(const b of el(id).querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.atmosphereValue===a[key]));
+ el("atmosphereLanterns").checked=a.lanterns;el("atmosphereBunting").checked=a.bunting;el("atmosphereMotion").checked=a.still;
+}
+function changeAtmosphere(patch){
+ atmosphere=normalizeAtmosphere({...atmosphere,...patch});renderAtmosphere();
+ try{localStorage.setItem(ATMOSPHERE_KEY,JSON.stringify(atmosphere));el("atmosphereStatus").textContent=copy.atmosphereSaved;}
+ catch{el("atmosphereStatus").textContent=copy.atmosphereUnsaved;}
+}
+function initAtmosphere(){
+ try{atmosphere=normalizeAtmosphere(JSON.parse(localStorage.getItem(ATMOSPHERE_KEY)||"null"));}catch{atmosphere=normalizeAtmosphere(null);}
+ for(const [key,id,options] of [["time","atmosphereTimes",copy.atmosphereTimes],["weather","atmosphereWeathers",copy.atmosphereWeathers]]){
+  for(const [value,label] of Object.entries(options)){const b=node("button","secondary atmosphere-choice",label);b.type="button";b.dataset.atmosphereValue=value;el(id).append(b);}
+  el(id).addEventListener("click",e=>{const b=e.target.closest("button[data-atmosphere-value]");if(b)changeAtmosphere({[key]:b.dataset.atmosphereValue});});
+ }
+ for(const [id,key] of [["atmosphereLanterns","lanterns"],["atmosphereBunting","bunting"],["atmosphereMotion","still"]])el(id).addEventListener("change",()=>changeAtmosphere({[key]:el(id).checked}));
+ const dialog=el("atmosphereDialog");el("openAtmosphere").addEventListener("click",()=>{cancelDrag(true);el("atmosphereStatus").textContent="";if(!dialog.open)dialog.showModal();});
+ el("closeAtmosphere").addEventListener("click",()=>dialog.close());
+ el("resetAtmosphere").addEventListener("click",()=>changeAtmosphere(normalizeAtmosphere(null)));
+ renderAtmosphere();el("openAtmosphere").disabled=false;
+}
 async function start(){
  try{copy=await loadCopy();for(const id of M.species)if(!copy.flowers?.[id]||typeof copy.flowers[id].name!=="string")throw Error("Incomplete flower text");
  document.title=copy.brand;document.querySelectorAll("[data-copy]").forEach(n=>{const v=copy[n.dataset.copy];if(typeof v==="string")n.textContent=v;});
@@ -428,7 +496,7 @@ async function start(){
  el("shareBouquetImage").addEventListener("click",shareExport);
  el("closeImageDialog").addEventListener("click",()=>el("saveImageDialog").close());
  el("saveImageDialog").addEventListener("close",closeSaveDialog);
- initCollection();initStudio();
+ initCollection();initStudio();initAtmosphere();
  el("reset").addEventListener("click",()=>{if(!confirm(copy.collectionResetConfirm))return;cancelDrag();undoStack=[];redoStack=[];paperPreview=false;editMode=false;selectedFlower=null;const collection=state.collection;state=M.fresh();state.collection=collection;flowerFilter="all";showStudioPanel("flowers");persist();render();syncAccessories(true);tell(copy.resetDone);});
  if(window.GardenScenes)window.GardenScenes.init(copy);
  el("openLetter").addEventListener("click",clearNotice);

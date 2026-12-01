@@ -312,6 +312,23 @@ window.GARDEN_TEXT = {
   collectionThumbnailAlt: "Preview of {name}",
   collectionSelected: "Selected",
 
+  // V9.10 · GARDEN ATMOSPHERE
+  atmosphereOpen: "Garden atmosphere",
+  atmosphereTitle: "A different kind of day",
+  atmosphereIntro: "Choose the light and weather around your garden. Your flowers, saved bouquets and letter stay exactly as they are.",
+  atmosphereTimeLabel: "Time of day",
+  atmosphereWeatherLabel: "Weather",
+  atmosphereDecorLabel: "Garden decorations",
+  atmosphereTimes: {original:"Original garden",morning:"Morning",afternoon:"Afternoon",sunset:"Sunset",night:"Nighttime"},
+  atmosphereWeathers: {clear:"Clear",rain:"Gentle rain",mist:"Soft mist"},
+  atmosphereLanterns: "Garden lanterns",
+  atmosphereBunting: "Decorative bunting",
+  atmosphereMotion: "Still weather effects",
+  atmosphereReset: "Restore original atmosphere",
+  atmosphereClose: "Back to the garden",
+  atmosphereSaved: "Atmosphere saved on this device.",
+  atmosphereUnsaved: "Atmosphere changed, but this device could not save the preference.",
+
   // =====================================================================
   // 12 · ACCESSIBILITY DESCRIPTIONS (normally leave these alone)
   // =====================================================================
