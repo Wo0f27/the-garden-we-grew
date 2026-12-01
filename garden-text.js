@@ -135,7 +135,7 @@ window.GARDEN_TEXT = {
   foliagePositionActive: "Drag a foliage marker to adjust its angle and height.",
   resetFoliage: "Reset this sprig",
   arrangementLabel: "Arrangement style",
-  arrangementStyles: {original:"Original fan", compact:"Compact", airy:"Airy fan", asymmetric:"Asymmetric"},
+  arrangementStyles: {original:"Original fan", compact:"Compact", airy:"Airy fan", asymmetric:"Asymmetric", round:"Round dome", handtied:"Hand-tied", crescent:"Crescent", cascade:"Cascading", minimalist:"Minimalist"},
   arrangementHint: "Choose a starting shape; changing it resets custom flower positions. Arrange automatically resets both flowers and foliage.",
   tiltLeft: "Tilt left",
   tiltRight: "Tilt right",

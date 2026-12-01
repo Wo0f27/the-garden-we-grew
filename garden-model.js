@@ -50,7 +50,7 @@ function normalize(input){
  const s=fresh();if(!input||typeof input!=="object"||(input.version!==1&&input.version!==2))return s;
  for(const id of species){const p=input.plants&&input.plants[id];if(p&&Number.isInteger(p.stage)&&p.stage>=0&&p.stage<=4)s.plants[id]={id,stage:p.stage,seed:seedFor(id),color:input.version===2?validColor(id,p.color):"default"};}
  if(Array.isArray(input.bouquet))s.bouquet=[...new Set(input.bouquet.filter(id=>stemSpecies(id)&&s.plants[stemSpecies(id)]?.stage===4))].slice(0,MAX_STEMS);
- if(own(wraps,input.wrap))s.wrap=input.wrap;if(own(ribbons,input.ribbon))s.ribbon=input.ribbon;s.greenery=input.greenery!==false;s.foliage=normalizedFoliage(input.foliage);if(ribbonMaterials.includes(input.ribbonMaterial))s.ribbonMaterial=input.ribbonMaterial;if(paperStyles.includes(input.paperStyle))s.paperStyle=input.paperStyle;if(ribbonStyles.includes(input.ribbonStyle))s.ribbonStyle=input.ribbonStyle;s.wrapped=s.bouquet.length>0&&(typeof input.wrapped==="boolean"?input.wrapped:true);for(const id of s.bouquet){s.stemColors[id]=input.version===2?validColor(stemSpecies(id),input.stemColors?.[id]):"default";const p=validPlacement(input.placements?.[id]);if(p)s.placements[id]=p;}if(arrangementStyles.includes(input.arrangement))s.arrangement=input.arrangement;for(const item of foliageLayout(s,true)){const p=validFoliagePlacement(input.foliagePlacements?.[item.id]);if(p)s.foliagePlacements[item.id]=p;}s.collection=normalizeCollection(input.collection);return s;
+ if(own(wraps,input.wrap))s.wrap=input.wrap;if(own(ribbons,input.ribbon))s.ribbon=input.ribbon;s.greenery=input.greenery!==false;s.foliage=normalizedFoliage(input.foliage);if(ribbonMaterials.includes(input.ribbonMaterial))s.ribbonMaterial=input.ribbonMaterial;if(paperStyles.includes(input.paperStyle))s.paperStyle=input.paperStyle;if(ribbonStyles.includes(input.ribbonStyle))s.ribbonStyle=input.ribbonStyle;s.wrapped=s.bouquet.length>0&&(typeof input.wrapped==="boolean"?input.wrapped:true);if(arrangementStyles.includes(input.arrangement))s.arrangement=input.arrangement;for(const id of s.bouquet){s.stemColors[id]=input.version===2?validColor(stemSpecies(id),input.stemColors?.[id]):"default";const p=validPlacement(input.placements?.[id],s.arrangement);if(p)s.placements[id]=p;}for(const item of foliageLayout(s,true)){const p=validFoliagePlacement(input.foliagePlacements?.[item.id]);if(p)s.foliagePlacements[item.id]=p;}s.collection=normalizeCollection(input.collection);return s;
 }
 function plant(s,id){if(!species.includes(id)||s.plants[id])return false;s.plants[id]={id,stage:0,seed:seedFor(id),color:"default"};return true;}
 function water(s,id){const p=s.plants[id];if(!p||p.stage>=4)return false;p.stage++;return true;}
@@ -221,7 +221,7 @@ function bloomShape(id,seed,color="default"){
 function bloom(id,seed,x,y,opening=1,color="default"){
  return '<g transform="translate('+num(x)+' '+num(y)+') scale('+num(opening)+')">'+bloomShape(id,seed,color)+'</g>';
 }
-function flowerMarkup(p){
+function flowerMarkup(p,part="all"){
  if(!p||!species.includes(p.id))return "";
  const id=p.id,color=validColor(id,p.color),stage=clamp(Number.isFinite(p.stage)?p.stage:0,0,4),random=rng(p.seed),lean=num((random()-.5)*25),heights=[0,32,78,112,120],low=Math.floor(stage),high=Math.min(4,low+1),height=heights[low]+(heights[high]-heights[low])*(stage-low);
  if(stage===0)return '<ellipse cx="0" cy="-3" rx="5" ry="3" fill="#92734f" transform="rotate(-25)"/>';
@@ -243,6 +243,7 @@ function flowerMarkup(p){
   s+=growingLeaf(0,-height*.23,-1,21,Math.min(1,stage*.58));
   s+=growingLeaf(x*.25,-height*.48,1,23,clamp(stage-1,0,1))+growingLeaf(x*.6,-height*.74,-1,14,clamp(stage-1.45,0,1));
  }
+ if(part==="stem")return s;if(part==="head")s="";
  const bud=clamp(stage-2,0,1),opening=clamp(stage-3,0,1);
  if(bud>0&&opening<1)s+='<g transform="translate('+num(x)+' '+num(y)+') scale('+num(bud*(1-opening*.6))+')" opacity="'+num(1-opening)+'"><ellipse cx="0" cy="-5" rx="9" ry="14" fill="'+palette(id,color)[0]+'"/><path d="M-9 1Q0 15 9 1L0 7Z" fill="#73916f"/></g>';
  if(opening>0)s+=bloom(id,p.seed,x,y,.28+.72*opening,color);
@@ -253,14 +254,16 @@ function potSvg(p){
  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -22 180 227" aria-hidden="true"><ellipse cx="90" cy="190" rx="46" ry="7" fill="#b8a88d" opacity=".23"/><path d="M52 148H128L119 185Q90 194 61 185Z" fill="#b77f64" stroke="#98674f"/><path d="M61 155L68 181" stroke="#e2b49a" stroke-width="5" opacity=".5"/><rect x="47" y="143" width="86" height="11" rx="3" fill="#c79075" stroke="#a36c55"/><ellipse cx="90" cy="143" rx="38" ry="5" fill="#79614a"/><g transform="translate(90 142)">'+art+'</g></svg>';
 }
 function setWrapped(s,value){if(!s.bouquet.length||typeof value!=="boolean"||s.wrapped===value)return false;s.wrapped=value;return true;}
-const arrangementStyles=Object.freeze(["original","compact","airy","asymmetric"]);
+const arrangementStyles=Object.freeze(["original","compact","airy","asymmetric","round","handtied","crescent","cascade","minimalist"]);
 const classicAngles=[[],[-41],[-49,47],[-49,-37,47],[-49,-37,33,47]];
 const sprigArrangements={eucalyptus:[[-53,1.27],[49,1.27],[-25,1.37]],fern:[[54,1.2],[-48,1.22],[36,1.27]],olive:[[-39,1.39],[41,1.34],[-17,1.43]],ruscus:[[46,1.22],[-43,1.22],[24,1.32]]};
 function validFoliagePlacement(p){if(!p||!Number.isFinite(p.angle)||!Number.isFinite(p.scale))return null;return {angle:num(clamp(p.angle,-58,58)),scale:num(clamp(p.scale,1,1.45))};}
 function foliageLayout(s,includeHidden=false){
  if(!includeHidden&&(!s.greenery||!s.bouquet.length))return [];
  const f=normalizedFoliage(s.foliage),out=[];
- for(const kind of foliageKinds)for(let i=0;i<f[kind];i++){const [angle,scale]=kind==="classic"?[classicAngles[f.classic][i],1.37]:sprigArrangements[kind][i];const id="fol-"+kind+"~"+(i+1);out.push({id,kind,index:i+1,x:200,y:338,angle,scale,...validFoliagePlacement(s.foliagePlacements?.[id])});}
+ for(const kind of foliageKinds)for(let i=0;i<f[kind];i++){let [angle,scale]=kind==="classic"?[classicAngles[f.classic][i],1.37]:sprigArrangements[kind][i];
+ if(s.arrangement==="round"){angle*=.85;scale*=1.04;}else if(s.arrangement==="handtied"){angle*=.83;scale*=.94;}else if(s.arrangement==="crescent"){angle=angle*.87+12;scale*=angle>0?1.05:.88;}else if(s.arrangement==="cascade"){angle=angle*.9+9;scale*=angle>0?1.04:.91;}else if(s.arrangement==="minimalist"){angle*=.55;scale*=.81;}
+ angle=num(clamp(angle,-58,58));scale=num(clamp(scale,1,1.45));const id="fol-"+kind+"~"+(i+1);out.push({id,kind,index:i+1,x:200,y:338,angle,scale,...validFoliagePlacement(s.foliagePlacements?.[id])});}
  return out;
 }
 function setFoliagePlacement(s,id,p){const item=foliageLayout(s).find(x=>x.id===id),value=validFoliagePlacement(p);if(!item||!value||(item.angle===value.angle&&item.scale===value.scale))return false;s.foliagePlacements[id]=value;s.wrapped=false;return true;}
@@ -268,12 +271,14 @@ function clearFoliagePlacement(s,id){if(!own(s.foliagePlacements,id))return fals
 function foliageHead(item){const a=item.angle*Math.PI/180;return {x:item.x+item.scale*112*Math.sin(a),y:item.y-item.scale*112*Math.cos(a)};}
 function foliagePlacementFromHead(item,x,y){if(!Number.isFinite(x)||!Number.isFinite(y))return null;const dx=x-item.x,dy=Math.min(-1,y-item.y);return validFoliagePlacement({angle:Math.atan2(dx,-dy)*180/Math.PI,scale:Math.hypot(dx,dy)/112});}
 function setArrangement(s,style){if(!arrangementStyles.includes(style)||!s.bouquet.length||(s.arrangement===style&&!Object.keys(s.placements).length))return false;s.arrangement=style;s.placements={};s.wrapped=false;return true;}
-function validPlacement(p){
+function placementLimits(style,angle=0){return {minAngle:-40,maxAngle:style==="cascade"?82:40,minScale:style==="cascade"?.85:1.10,maxScale:style==="cascade"&&angle>40?1.20:1.68};}
+function validPlacement(p,style="original"){
  if(!p||!Number.isFinite(p.angle)||!Number.isFinite(p.scale))return null;
- return {angle:num(clamp(p.angle,-40,40)),scale:num(clamp(p.scale,1.10,1.68))};
+ const limits=placementLimits(style,p.angle),angle=num(clamp(p.angle,limits.minAngle,limits.maxAngle));
+ return {angle,scale:num(clamp(p.scale,limits.minScale,placementLimits(style,angle).maxScale))};
 }
 function setPlacement(s,id,p){
- if(!s.bouquet.includes(id))return false;const value=validPlacement(p);if(!value)return false;
+ if(!s.bouquet.includes(id))return false;const value=validPlacement(p,s.arrangement);if(!value)return false;
  const current=bouquetLayout(s.bouquet,s.placements,s.arrangement).find(x=>x.id===id);
  if(current.angle===value.angle&&current.scale===value.scale)return false;
  s.placements[id]=value;s.wrapped=false;return true;
@@ -321,7 +326,12 @@ function bouquetLayout(ids,placements={},style="original"){
  if(style==="compact"){angle=u*23;scale=1.25+(1-Math.abs(u))*.30+(i%2)*.06;}
  else if(style==="airy"){angle=u*39;scale=1.32+(1-Math.abs(u))*.29+(i%2)*.07;}
  else if(style==="asymmetric"){angle=u*31+6;scale=1.12+(1-u)*.25+(i%2)*.06;}
- return {id,x:num(x),y:332,angle:num(clamp(angle,-40,40)),scale:num(clamp(scale,1.10,1.68)),...validPlacement(placements[id])};});
+ else if(style==="round"){angle=u*31;scale=1.36+(1-u*u)*.27+(i%2)*.045;x=200+u*10;}
+ else if(style==="handtied"){angle=u*27+(i%2?4:-4);scale=1.34+(1-Math.abs(u))*.22+(i%3)*.035;x=200+u*8;}
+ else if(style==="crescent"){angle=u*30+9;scale=1.10+(1-Math.pow((u-.28)/1.28,2))*.5+(i%2)*.05;x=200+u*10;}
+ else if(style==="cascade"){if(u>.25&&n>1){const v=(u-.25)/.75;angle=41+v*41;scale=1.19-v*.19;x=194+u*6;}else{angle=u*31;scale=1.48+(1-Math.abs(u))*.17;x=196+u*9;}}
+ else if(style==="minimalist"){angle=u*12;scale=1.56+(i%2)*.08-Math.abs(u)*.12;x=200+u*5;}
+ return {id,x:num(x),y:332,...validPlacement({angle,scale},style),...validPlacement(placements[id],style)};});
 }
 // The same transform is used in preview, pointer editing and standalone export.
 function placementTransform(item){return "translate("+item.x+" "+item.y+") rotate("+item.angle+") scale("+item.scale+")";}
@@ -329,10 +339,10 @@ function flowerHead(plant,item){
  const lean=num((rng(plant.seed)()-.5)*25),a=item.angle*Math.PI/180;
  return {x:item.x+item.scale*(lean*Math.cos(a)+120*Math.sin(a)),y:item.y+item.scale*(lean*Math.sin(a)-120*Math.cos(a))};
 }
-function placementFromHead(plant,item,x,y){
+function placementFromHead(plant,item,x,y,style="original"){
  if(!Number.isFinite(x)||!Number.isFinite(y))return null;
  const lean=num((rng(plant.seed)()-.5)*25),dx=x-item.x,dy=Math.min(-1,y-item.y);
- return validPlacement({angle:(Math.atan2(dx,-dy)-Math.atan2(lean,120))*180/Math.PI,scale:Math.hypot(dx,dy)/Math.hypot(lean,120)});
+ return validPlacement({angle:(Math.atan2(dx,-dy)-Math.atan2(lean,120))*180/Math.PI,scale:Math.hypot(dx,dy)/Math.hypot(lean,120)},style);
 }
 // Original bounded SVG foliage; all sprigs share the bouquet anchor.
 function foliageMarkup(kind){
@@ -352,16 +362,32 @@ function foliageMarkup(kind){
  }
  return out;
 }
+// Shape-aware folded-paper geometry. The front panels share a slightly overlapping
+// central seam, meet the grip at y=332, and leave the crown open.
+function wrapperGeometry(style,count){
+ const profiles={original:[76,324,251,251,281,188],compact:[105,295,256,256,283,208],airy:[61,339,250,250,280,183],asymmetric:[87,329,261,242,283,195],round:[70,330,244,244,275,188],handtied:[101,311,250,264,285,199],crescent:[93,342,267,239,285,191],cascade:[88,321,255,273,290,197],minimalist:[132,268,266,266,286,219]};
+ const p=profiles[style]||profiles.original;let [l,r,ly,ry,cy,by]=p;
+ if(count===1&&style!=="cascade"){l=Math.max(l,122);r=Math.min(r,278);ly=Math.max(ly,258);ry=Math.max(ry,258);by=Math.max(by,207);}
+ const leftRim="Q"+num((l+200)/2)+" "+(ly+8)+" 200 "+cy,rightRim="Q"+num((r+200)/2)+" "+(ry+8)+" 200 "+cy;
+ const backD="M"+l+" "+ly+"L"+(l-15)+" "+by+"Q"+(l+50)+" "+(by-8)+" 200 "+(by+22)+"Q"+(r-50)+" "+(by-8)+" "+(r+15)+" "+by+"L"+r+" "+ry+"Q242 312 231 332L220 387H180L169 332Q158 312 "+l+" "+ly+"Z";
+ const leftD="M"+l+" "+ly+leftRim+"L202 387H180L169 332Q"+(l+22)+" 306 "+l+" "+ly+"Z";
+ const rightD="M"+r+" "+ry+rightRim+"L198 387H220L231 332Q"+(r-22)+" 306 "+r+" "+ry+"Z";
+ // Everything below the paper mouth is hidden, even outside the paper silhouette.
+ // Cascade permits a deliberately lowered right-hand opening for trailing stems.
+ const clipD="M0 0H400V"+(style==="cascade"?332:ry)+"L"+r+" "+ry+rightRim+"Q"+num((l+200)/2)+" "+(ly+8)+" "+l+" "+ly+"L0 "+ly+"Z";
+ return {backD,leftD,rightD,clipD};
+}
 function bouquetSvg(s,title,{workbench=false,previewWrap=false}={}){
- const n=s.bouquet.length,wrapped=n>0&&(s.wrapped||(workbench&&previewWrap));let plants="",extra="";
+ const n=s.bouquet.length,wrapped=n>0&&(s.wrapped||(workbench&&previewWrap));let plants="",extra="",heads="";
  const paper=wraps[s.wrap]||wraps.ivory,ribbon=ribbons[s.ribbon]||ribbons.rose;
  const newPatterns={dots:'<pattern id="paperPattern" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="1.8" fill="#fffaf1" opacity=".72"/></pattern>',gingham:'<pattern id="paperPattern" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 0H10V20H0Z M0 0H20V10H0Z" fill="#fffaf1" opacity=".26"/><rect width="10" height="10" fill="#fffaf1" opacity=".24"/></pattern>',lace:'<pattern id="paperPattern" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M0 11Q5 0 11 11T22 11M11 0Q0 5 11 11T11 22" fill="none" stroke="#fffaf1" stroke-width="1.1" opacity=".7"/><circle cx="11" cy="11" r="2" fill="#fffaf1" opacity=".62"/></pattern>',speckle:'<pattern id="paperPattern" width="24" height="26" patternUnits="userSpaceOnUse"><path d="M3 5l3 1M15 12l-2 3M8 21l4 -1M21 3l-1 3M20 23l2 1" stroke="#75624e" stroke-width=".75" stroke-linecap="round" opacity=".28"/></pattern>'};
  const pattern=s.paperStyle==="botanical"?'<pattern id="paperPattern" width="23" height="28" patternUnits="userSpaceOnUse"><path d="M5 26Q14 15 17 2M10 19Q2 17 3 10Q11 10 10 19M14 11Q21 11 21 5Q14 4 14 11" fill="none" stroke="#756a55" stroke-width=".9" opacity=".27"/></pattern>':s.paperStyle==="stripe"?'<pattern id="paperPattern" width="13" height="13" patternUnits="userSpaceOnUse" patternTransform="rotate(23)"><path d="M0 0V13" stroke="#fffaf1" stroke-width="3" opacity=".5"/></pattern>':(own(newPatterns,s.paperStyle)?newPatterns[s.paperStyle]:"");
  const material=ribbonMaterials.includes(s.ribbonMaterial)?s.ribbonMaterial:"satin";
  const ribbonTexture=material==="organza"?'<pattern id="ribbonTexture" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0H4M0 0V4" stroke="#fffaf1" stroke-width=".55" opacity=".65"/></pattern>':material==="lace"?'<pattern id="ribbonTexture" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M0 5Q2.5 0 5 5T10 5M5 0Q0 2.5 5 5T5 10" stroke="#fffaf1" stroke-width=".9" fill="none" opacity=".85"/><circle cx="5" cy="5" r=".8" fill="#fffaf1"/></pattern>':"";
- const defs='<defs><linearGradient id="paperShade" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffaf0" stop-opacity=".55"/><stop offset=".48" stop-color="#fffaf0" stop-opacity=".06"/><stop offset="1" stop-color="#6e5c44" stop-opacity=".22"/></linearGradient><linearGradient id="ribbonShine" x2="0" y2="1"><stop stop-color="#fff8e8" stop-opacity=".45"/><stop offset="1" stop-color="#493c37" stop-opacity=".18"/></linearGradient>'+pattern+ribbonTexture+'</defs>';
- const backD="M94 246L55 180Q109 192 158 216L200 184L242 216Q291 192 345 180L306 246L220 387H180Z";
- const leftD="M74 210Q133 229 202 299L183 388L151 355Z",rightD="M326 210Q267 229 198 299L217 388L249 355Z";
+ const geometry=wrapperGeometry(s.arrangement,n);
+ const containment=wrapped?'<clipPath id="bouquetMouth" clipPathUnits="userSpaceOnUse"><path d="'+geometry.clipD+'"/></clipPath>':"";
+ const defs='<defs><linearGradient id="paperShade" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffaf0" stop-opacity=".55"/><stop offset=".48" stop-color="#fffaf0" stop-opacity=".06"/><stop offset="1" stop-color="#6e5c44" stop-opacity=".22"/></linearGradient><linearGradient id="ribbonShine" x2="0" y2="1"><stop stop-color="#fff8e8" stop-opacity=".45"/><stop offset="1" stop-color="#493c37" stop-opacity=".18"/></linearGradient>'+pattern+ribbonTexture+containment+'</defs>';
+ const {backD,leftD,rightD}=geometry;
  const paperShape=(d,fill)=>'<path d="'+d+'" fill="'+fill+'" stroke="#ad9579" stroke-width="1.1" stroke-linejoin="round"/><path d="'+d+'" fill="url(#paperShade)"/>'+ (pattern?'<path d="'+d+'" fill="url(#paperPattern)"/>':"");
  if(s.greenery&&n){
   for(const item of foliageLayout(s)){const kind=item.kind,instance=workbench?' data-foliage-instance="'+item.id+'"':"";
@@ -369,18 +395,24 @@ function bouquetSvg(s,title,{workbench=false,previewWrap=false}={}){
    else extra+='<g data-foliage="'+kind+'"'+instance+' transform="'+placementTransform(item)+'">'+foliageMarkup(kind)+'</g>';
   }
  }
- for(const item of bouquetLayout(s.bouquet,s.placements,s.arrangement)){plants+='<g data-flower="'+item.id+'" transform="'+placementTransform(item)+'">'+flowerMarkup(stemPlant(s,item.id))+'</g>';}
+ for(const item of bouquetLayout(s.bouquet,s.placements,s.arrangement)){
+  const plant=stemPlant(s,item.id),transform=placementTransform(item);
+  if(wrapped){plants+='<g data-stem="'+item.id+'" transform="'+transform+'">'+flowerMarkup(plant,"stem")+'</g>';heads+='<g data-flower="'+item.id+'" transform="'+transform+'">'+flowerMarkup(plant,"head")+'</g>';}
+  else plants+='<g data-flower="'+item.id+'" transform="'+transform+'">'+flowerMarkup(plant)+'</g>';
+ }
  const back=wrapped?'<g class="wrap-back">'+paperShape(backD,paper)+'</g>':"";
- let front="";
+ let front="",tie="";
  if(wrapped){
  const loops=s.ribbonStyle==="knot"?'M200 340Q177 325 174 337Q176 350 200 340Q223 325 226 337Q224 349 200 340':s.ribbonStyle==="double"?'M200 340Q139 294 140 326Q142 350 200 340Q260 294 260 326Q258 350 200 340M200 340Q159 310 156 337Q158 355 200 340Q242 310 244 337Q241 355 200 340':s.ribbonStyle==="slim"?'M200 340Q156 319 151 332Q151 343 200 340Q244 319 249 332Q249 343 200 340':s.ribbonStyle==="rosette"?'M200 340C173 348 156 334 170 324C153 307 179 301 187 318C183 294 209 294 207 317C224 299 247 311 230 325C249 340 228 350 200 340Z':"M200 340Q146 303 145 331Q148 356 200 340Q254 303 255 331Q252 356 200 340";
  const tails=s.ribbonStyle==="long"?'M198 342Q182 369 153 401L177 393L183 404Q201 377 204 344Q219 380 242 400L239 384L250 382Q221 356 205 342Z':s.ribbonStyle==="slim"?'M198 341Q187 362 179 395L185 390Q193 362 201 343L216 393L222 388Q209 354 204 341Z':s.ribbonStyle==="rosette"?'M195 342L182 361L192 357L200 346L210 362L220 358L205 342Z':'M198 342L177 371L191 364L202 345L216 373L222 362L205 342Z';
  const overlay=material==="satin"?'<path d="'+loops+'" fill="url(#ribbonShine)"/>':ribbonTexture?'<path d="'+loops+'" fill="url(#ribbonTexture)"/><path d="'+tails+'" fill="url(#ribbonTexture)"/>':"";
- front='<g class="wrap-left">'+paperShape(leftD,paper)+'</g><g class="wrap-right">'+paperShape(rightD,paper)+'</g><g class="wrap-tie"><path d="M169 331Q200 342 231 331L227 345Q200 355 173 345Z" fill="'+ribbon+'"/><path d="'+tails+'" fill="'+ribbon+'" stroke="#79565a" stroke-width=".7"/><path d="'+loops+'" fill="'+ribbon+'" stroke="#79565a" stroke-width="1"/>'+overlay+'<ellipse cx="201" cy="341" rx="8" ry="6" fill="'+ribbon+'" stroke="#79565a" stroke-width=".7"/></g>';
+ front='<g class="wrap-left">'+paperShape(leftD,paper)+'</g><g class="wrap-right">'+paperShape(rightD,paper)+'</g>';
+ tie='<g class="wrap-tie"><path d="M169 331Q200 342 231 331L227 345Q200 355 173 345Z" fill="'+ribbon+'"/><path d="'+tails+'" fill="'+ribbon+'" stroke="#79565a" stroke-width=".7"/><path d="'+loops+'" fill="'+ribbon+'" stroke="#79565a" stroke-width="1"/>'+overlay+'<ellipse cx="201" cy="341" rx="8" ry="6" fill="'+ribbon+'" stroke="#79565a" stroke-width=".7"/></g>';
  }else if(n){front='<path d="M185 330Q200 336 215 330M185 334Q200 340 215 334" stroke="#af946b" stroke-width="2.8" fill="none"/>';}
  else front='<path d="M133 237Q200 260 267 237L219 376Q200 385 181 376Z" fill="#ede0cb" stroke="#c3b199" stroke-dasharray="5 4"/><path d="M177 338Q200 345 223 338" stroke="#bfa184" stroke-width="5" fill="none"/>';
- if(workbench)return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 440" width="400" height="440" role="img" aria-label="'+escape(title)+'">'+defs+(n?back+extra+plants+front:"")+'</svg>';
- return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 440" width="400" height="440" role="img" aria-label="'+escape(title)+'">'+defs+'<rect width="400" height="440" rx="12" fill="#fffaf0"/><path d="M24 406V137a176 112 0 0 1 352 0v269Z" fill="none" stroke="#c5a371" stroke-width="1.2"/><path d="M32 398V137a168 104 0 0 1 336 0v261Z" fill="none" stroke="#e2d3b6" stroke-width=".75"/>'+back+extra+plants+front+'<text x="200" y="420" text-anchor="middle" font-family="Georgia,serif" font-size="13" fill="#54705a">'+escape(title)+'</text></svg>';
+ const composition=wrapped?back+'<g class="bouquet-interior" clip-path="url(#bouquetMouth)"><g class="bouquet-foliage">'+extra+'</g><g class="bouquet-stems">'+plants+'</g></g>'+front+'<g class="bouquet-heads">'+heads+'</g>'+tie:extra+plants+front;
+ if(workbench)return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 440" width="400" height="440" role="img" aria-label="'+escape(title)+'">'+defs+(n?composition:"")+'</svg>';
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 440" width="400" height="440" role="img" aria-label="'+escape(title)+'">'+defs+'<rect width="400" height="440" rx="12" fill="#fffaf0"/><path d="M24 406V137a176 112 0 0 1 352 0v269Z" fill="none" stroke="#c5a371" stroke-width="1.2"/><path d="M32 398V137a168 104 0 0 1 336 0v261Z" fill="none" stroke="#e2d3b6" stroke-width=".75"/>'+composition+'<text x="200" y="420" text-anchor="middle" font-family="Georgia,serif" font-size="13" fill="#54705a">'+escape(title)+'</text></svg>';
 }
-root.GardenModel={MAX_COLLECTION,MAX_BOUQUET_NAME,cleanBouquetName,collectionState,saveCollection,renameCollection,duplicateCollection,removeCollection,canRestoreCollection,restoreCollection,species,originalSpecies,extendedSpecies,colorOptions,palette,setPlantColor,setStemColor,MAX_STEMS,stemSpecies,stemPlant,stemCount,nextStem,wraps,ribbons,foliageKinds,foliageLimits,setFoliage,foliageLayout,setFoliagePlacement,clearFoliagePlacement,foliageHead,foliagePlacementFromHead,arrangementStyles,setArrangement,ribbonMaterials,fresh,normalize,plant,water,add,remove,move,seedFor,flowerMarkup,potSvg,bouquetSvg,paperStyles,ribbonStyles,setWrapped,bouquetLayout,setPlacement,clearPlacement,autoArrange,bouquetSnapshot,restoreBouquet,placementTransform,flowerHead,placementFromHead};
+root.GardenModel={MAX_COLLECTION,MAX_BOUQUET_NAME,cleanBouquetName,collectionState,saveCollection,renameCollection,duplicateCollection,removeCollection,canRestoreCollection,restoreCollection,species,originalSpecies,extendedSpecies,colorOptions,palette,setPlantColor,setStemColor,MAX_STEMS,stemSpecies,stemPlant,stemCount,nextStem,wraps,ribbons,foliageKinds,foliageLimits,setFoliage,foliageLayout,setFoliagePlacement,clearFoliagePlacement,foliageHead,foliagePlacementFromHead,arrangementStyles,setArrangement,placementLimits,wrapperGeometry,ribbonMaterials,fresh,normalize,plant,water,add,remove,move,seedFor,flowerMarkup,potSvg,bouquetSvg,paperStyles,ribbonStyles,setWrapped,bouquetLayout,setPlacement,clearPlacement,autoArrange,bouquetSnapshot,restoreBouquet,placementTransform,flowerHead,placementFromHead};
 })(typeof window!=="undefined"?window:globalThis);

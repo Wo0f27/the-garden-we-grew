@@ -88,7 +88,7 @@ console.log("Prototype 07 position bounds, exact head inverse, migration, export
 // V9.4: presets and independently positioned foliage, history and export isolation.
 {
  const s=M.fresh();for(const id of ["rose","lily","orchid"]){M.plant(s,id);for(let i=0;i<4;i++)M.water(s,id);M.add(s,id);}M.setFoliage(s,"eucalyptus",2);M.setFoliage(s,"fern",2);
- const before=M.bouquetSnapshot(s),original=M.bouquetSvg(s,"QA"),layouts=new Set();for(const style of M.arrangementStyles){M.setArrangement(s,style);layouts.add(JSON.stringify(M.bouquetLayout(s.bouquet,s.placements,s.arrangement)));}assert.equal(layouts.size,4);
+ const before=M.bouquetSnapshot(s),original=M.bouquetSvg(s,"QA"),layouts=new Set();for(const style of M.arrangementStyles){M.setArrangement(s,style);layouts.add(JSON.stringify(M.bouquetLayout(s.bouquet,s.placements,s.arrangement)));}assert.equal(layouts.size,M.arrangementStyles.length);
  const id="fol-eucalyptus~2",item=M.foliageLayout(s).find(x=>x.id===id),head=M.foliageHead(item);assert.deepEqual(M.foliagePlacementFromHead(item,head.x,head.y),{angle:item.angle,scale:item.scale});assert.equal(M.setFoliagePlacement(s,id,{angle:-999,scale:999}),true);assert.deepEqual(s.foliagePlacements[id],{angle:-58,scale:1.45});assert.equal(M.setFoliagePlacement(s,"unknown",{angle:0,scale:1}),false);assert.equal(M.setFoliagePlacement(s,id,{angle:NaN,scale:1}),false);
  const positioned=M.bouquetSnapshot(s),svg=M.bouquetSvg(s,"QA");assert.ok(svg.includes("rotate(-58) scale(1.45)"));assert.ok(!svg.includes("data-foliage-instance"));assert.ok(M.bouquetSvg(s,"QA",{workbench:true}).includes('data-foliage-instance="'+id+'"'));assert.deepEqual(M.normalize(JSON.parse(JSON.stringify(s))),s);
  s.greenery=false;assert.equal(M.foliageLayout(s).length,0);assert.deepEqual(M.normalize(s).foliagePlacements,s.foliagePlacements);s.greenery=true;M.setFoliage(s,"eucalyptus",1);assert.equal(s.foliagePlacements[id],undefined);M.restoreBouquet(s,positioned);assert.deepEqual(M.bouquetSnapshot(s),positioned);
@@ -107,4 +107,29 @@ console.log("Prototype 07 position bounds, exact head inverse, migration, export
  for(let i=1;i<M.MAX_COLLECTION;i++)assert.ok(M.duplicateCollection(s,"b1","Copy "+i));assert.equal(s.collection.length,30);assert.equal(M.duplicateCollection(s,"b1","Over cap"),null);assert.equal(M.cleanBouquetName("x".repeat(90)).length,60);
  const corrupt=M.normalize({...s,collection:[{id:"__proto__",name:"bad",snapshot},{id:"b1",name:"valid",snapshot},{id:"b1",name:"duplicate",snapshot},{id:"b2",name:"empty",snapshot:{bouquet:[]}},{id:"b3",name:"nested",snapshot:{...snapshot,collection:[{id:"b4",name:"ignore",snapshot}]}}]});assert.equal(corrupt.collection.length,2);assert.equal(corrupt.collection[1].snapshot.collection,undefined);
  console.log("V9.5 collection snapshots, exact exports, restore gate, names, capacity and invalid entries PASS.");
+}
+
+// V9.7: joined wrapper geometry, independent crown, containment, presets and save roundtrip.
+{
+ const s=M.fresh();for(const id of M.species){M.plant(s,id);for(let i=0;i<4;i++)M.water(s,id);if(s.bouquet.length<M.MAX_STEMS)M.add(s,id);}
+ for(const id of M.foliageKinds)M.setFoliage(s,id,M.foliageLimits[id]);
+ const layouts=new Set(),wrappers=new Set();
+ for(const style of M.arrangementStyles){
+  M.setArrangement(s,style);M.setWrapped(s,true);
+  const art=M.bouquetSvg(s,"QA"),g=M.wrapperGeometry(style,s.bouquet.length),layout=M.bouquetLayout(s.bouquet,s.placements,style);
+  layouts.add(JSON.stringify(layout));wrappers.add(g.backD+g.leftD+g.rightD);
+  assert.ok(art.includes('clip-path="url(#bouquetMouth)"'));assert.ok(art.includes('d="'+g.clipD+'"'));
+  assert.equal((art.match(/data-flower="/g)||[]).length,12);assert.equal((art.match(/data-stem="/g)||[]).length,12);
+  assert.ok(art.indexOf('class="wrap-back"')<art.indexOf('class="bouquet-interior"')&&art.indexOf('class="bouquet-interior"')<art.indexOf('class="wrap-left"')&&art.indexOf('class="wrap-right"')<art.indexOf('class="bouquet-heads"')&&art.indexOf('class="bouquet-heads"')<art.indexOf('class="wrap-tie"'));
+  assert.ok(!/NaN|Infinity|undefined/.test(art));assert.deepEqual(M.normalize(JSON.parse(JSON.stringify(s))),s);
+  for(const item of layout){const plant=M.stemPlant(s,item.id);assert.equal(M.flowerMarkup(plant,"stem")+M.flowerMarkup(plant,"head"),M.flowerMarkup(plant));}
+  M.setWrapped(s,false);const free=M.bouquetSvg(s,"QA");assert.ok(!free.includes("bouquetMouth")&&!free.includes('class="bouquet-heads"'));
+  assert.ok(M.bouquetSvg(s,"QA",{workbench:true,previewWrap:true}).includes('class="bouquet-heads"'));
+ }
+ assert.equal(layouts.size,M.arrangementStyles.length);assert.equal(wrappers.size,M.arrangementStyles.length);
+ M.setArrangement(s,"cascade");const id=s.bouquet[s.bouquet.length-1];assert.equal(M.setPlacement(s,id,{angle:74,scale:1.12}),true);assert.deepEqual(M.normalize(s).placements[id],{angle:74,scale:1.12});const item=M.bouquetLayout(s.bouquet,s.placements,s.arrangement).find(x=>x.id===id),head=M.flowerHead(M.stemPlant(s,id),item);assert.deepEqual(M.placementFromHead(M.stemPlant(s,id),item,head.x,head.y,"cascade"),{angle:74,scale:1.12});
+ M.setWrapped(s,true);const saved=M.bouquetSnapshot(s);assert.ok(M.saveCollection(s,"Cascade"));assert.deepEqual(M.bouquetSnapshot(M.collectionState(s.collection[0].snapshot)),saved);
+ M.setArrangement(s,"minimalist");assert.equal(s.bouquet.length,12);assert.ok(M.restoreCollection(s,"b1"));assert.deepEqual(M.bouquetSnapshot(s),saved);
+ const single=M.fresh();M.plant(single,"rose");for(let i=0;i<4;i++)M.water(single,"rose");M.add(single,"rose");for(const style of M.arrangementStyles){M.setArrangement(single,style);M.setWrapped(single,true);assert.ok(M.bouquetSvg(single,"QA").includes('class="bouquet-heads"'));}
+ console.log("V9.7 nine shape presets, wrapped crown and interior clipping, collection and single stem PASS.");
 }

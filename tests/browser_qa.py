@@ -56,7 +56,7 @@ def journey(browser,name,width,height,mobile=False,reduce="reduce"):
     page.route(PEACH_GIF,lambda route:route.fulfill(status=200,content_type="image/gif",body=PEACH_FIXTURE))
     page.goto(url,wait_until="networkidle")
     expect(page.locator("#app")).to_be_visible()
-    expect(page.locator(".preview-mark")).to_have_text("V9.6.1 preview")
+    expect(page.locator(".preview-mark")).to_have_text("V9.7 preview")
     expect(page.locator("select[data-color-id],select#wrap,select#ribbon")).to_have_count(0)
     expect(page.locator(".edition")).to_have_count(0)
     expect(page.locator("#app footer")).to_have_count(0)
@@ -409,6 +409,14 @@ def expansion_pilot(browser):
     assert not saved(page)["wrapped"]
     click(page,"#wrapBouquet")
     expect(page.locator("#bouquetArt .wrap-left path").first).to_have_attribute("fill","#c9bdd9")
+    expect(page.locator("#bouquetArt .bouquet-heads [data-flower]")).to_have_count(12)
+    expect(page.locator("#bouquetArt .bouquet-interior")).to_have_attribute("clip-path","url(#bouquetMouth)")
+    click(page,"#wrapBouquet")
+    page.locator("#arrangementStyle").select_option("cascade")
+    assert saved(page)["arrangement"]=="cascade"
+    click(page,"#wrapBouquet")
+    expect(page.locator("#bouquetArt .bouquet-heads [data-flower]")).to_have_count(12)
+    expect(page.locator("#bouquetArt .bouquet-interior")).to_have_attribute("clip-path","url(#bouquetMouth)")
     with page.expect_download() as dl: click(page,"#svg")
     dest=OUT/"v9-floristry.svg";dl.value.save_as(str(dest));out=dest.read_text();assert 'data-foliage="eucalyptus"' in out and 'id="ribbonTexture"' in out and 'id="paperPattern"' in out and 'data-foliage-instance' not in out and 'position-handles' not in out
     page.locator("#bouquetArt").screenshot(path=str(OUT/"v9-floristry.png"),animations="disabled")
@@ -469,6 +477,22 @@ def catalog_review(browser):
     context.close()
     print("Visual review artifacts: 18 species / 58 palettes captured.",flush=True)
 
+def structure_review(browser):
+    context=browser.new_context(viewport={"width":1360,"height":900},reduced_motion="reduce")
+    page=context.new_page()
+    page.goto(url,wait_until="networkidle")
+    expect(page.locator("#app")).to_be_visible()
+    samples=page.evaluate("""()=>{const M=GardenModel,copy=GARDEN_TEXT;const out=[];for(const count of [1,6,12]){const s=M.fresh();for(const id of M.species.slice(0,count)){M.plant(s,id);for(let i=0;i<4;i++)M.water(s,id);M.add(s,id);}for(const kind of M.foliageKinds)M.setFoliage(s,kind,count===1?0:M.foliageLimits[kind]);for(const style of M.arrangementStyles){M.setArrangement(s,style);M.setWrapped(s,true);s.wrap='blush';s.paperStyle='gingham';out.push({name:copy.arrangementStyles[style],count,svg:M.bouquetSvg(s,'QA')});}}return out;}""")
+    assert len(samples)==27
+    page.set_content("""<!doctype html><html><head><meta charset="utf-8"><style>body{font:16px Georgia,serif;background:#f7f0e5;color:#435944;margin:16px}main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}article{background:#fffaf0;padding:8px;border:1px solid #cdbda7;border-radius:8px;text-align:center}article img{width:100%;height:345px;object-fit:contain;display:block}</style></head><body><h1>V9.7 structure review</h1><main></main></body></html>""")
+    for count in [1,6,12]:
+        batch=[v for v in samples if v["count"]==count]
+        page.evaluate("""items=>{const main=document.querySelector('main');main.replaceChildren();for(const item of items){const card=document.createElement('article'),img=document.createElement('img'),title=document.createElement('strong');img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(item.svg);title.textContent=item.name;card.append(img,title);main.append(card);}}""",batch)
+        page.wait_for_function("()=>[...document.querySelectorAll('article img')].every(i=>i.complete&&i.naturalWidth>0)")
+        page.screenshot(path=str(OUT/("v9-structure-%02d-stems.png"%count)),full_page=True,animations="disabled")
+    context.close()
+    print("Structure review: 27 rendered arrangement samples captured.",flush=True)
+
 try:
     with sync_playwright() as p:
         chrome=os.environ.get("GARDEN_QA_CHROME")
@@ -479,6 +503,7 @@ try:
         journey(browser,"desktop-normal-motion",1280,900,False,"no-preference")
         expansion_pilot(browser)
         catalog_review(browser)
+        structure_review(browser)
         browser.close()
     print("Browser QA PASS; screenshots and exports:",OUT,flush=True)
 finally:

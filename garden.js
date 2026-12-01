@@ -82,9 +82,9 @@ function renderPositionControls(){
  const editable=!!selectedFlower&&!state.wrapped;
  const button=el("editPosition");button.disabled=!editable;button.setAttribute("aria-pressed",String(editMode));button.textContent=editMode?copy.finishPosition:positionScope==="foliage"?copy.editFoliage:copy.editPosition;
  el("positionHint").textContent=!selectedFlower?copy.positionEmpty:state.wrapped?copy.positionWrapped:editMode?(positionScope==="foliage"?copy.foliagePositionActive:copy.positionActive):copy.positionHint;
- const item=selectedItem(),fol=positionScope==="foliage",maxAngle=fol?58:40,minScale=fol?1:1.10,maxScale=fol?1.45:1.68,positions=fol?state.foliagePlacements:state.placements;
+ const item=selectedItem(),fol=positionScope==="foliage",limits=fol?{minAngle:-58,maxAngle:58,minScale:1,maxScale:1.45}:M.placementLimits(state.arrangement,item?.angle),positions=fol?state.foliagePlacements:state.placements;
  el("positionTargetLabel").textContent=fol?copy.positionFoliage:copy.positionFlower;el("resetFlower").textContent=fol?copy.resetFoliage:copy.resetFlower;
- for(const [id,disabled] of [["tiltLeft",item?.angle<=-maxAngle],["tiltRight",item?.angle>=maxAngle],["raiseFlower",item?.scale>=maxScale],["lowerFlower",item?.scale<=minScale],["resetFlower",!positions[selectedFlower]],["autoArrange",!Object.keys(state.placements).length&&!Object.keys(state.foliagePlacements).length&&state.arrangement==="original"]])el(id).disabled=!editable||disabled;
+ for(const [id,disabled] of [["tiltLeft",item?.angle<=limits.minAngle],["tiltRight",item?.angle>=limits.maxAngle],["raiseFlower",item?.scale>=limits.maxScale],["lowerFlower",item?.scale<=limits.minScale],["resetFlower",!positions[selectedFlower]],["autoArrange",!Object.keys(state.placements).length&&!Object.keys(state.foliagePlacements).length&&state.arrangement==="original"]])el(id).disabled=!editable||disabled;
  el("undoBouquet").disabled=!undoStack.length;el("redoBouquet").disabled=!redoStack.length;
 }
 function updatePreview(){
@@ -109,7 +109,7 @@ function moveDrag(e){
  if(!drag||e.pointerId!==drag.pointerId)return;const p=svgPoint(drag.svg,e);if(!p)return;
  e.preventDefault();const dx=p.x-drag.start.x,dy=p.y-drag.start.y;
  if(!drag.next&&Math.hypot(dx,dy)<2)return;
- const next=positionScope==="foliage"?M.foliagePlacementFromHead(drag.item,drag.head.x+dx,drag.head.y+dy):M.placementFromHead(M.stemPlant(state,drag.id),drag.item,drag.head.x+dx,drag.head.y+dy);if(!next)return;
+ const next=positionScope==="foliage"?M.foliagePlacementFromHead(drag.item,drag.head.x+dx,drag.head.y+dy):M.placementFromHead(M.stemPlant(state,drag.id),drag.item,drag.head.x+dx,drag.head.y+dy,state.arrangement);if(!next)return;
  drag.next=next;const item={...drag.item,...next},pt=itemHead(item);
  drag.group.setAttribute("transform",M.placementTransform(item));drag.handle.setAttribute("transform","translate("+pt.x+" "+pt.y+")");
 }
