@@ -186,9 +186,14 @@ function syncMaterialColors(){
 function initMaterialColors(){
  for(const key of ["wrap","ribbon"]){const group=el(key),labels=key==="wrap"?copy.wraps:copy.ribbons,colors=key==="wrap"?M.wraps:M.ribbons,context=key==="wrap"?copy.wrapLabel:copy.ribbonLabel;
   for(const [value,hex] of Object.entries(colors))group.append(swatch(value,labels[value]||value,hex,state[key]===value,context));
-  const preview=()=>{if(state.bouquet.length&&!state.wrapped&&!editMode){paperPreview=true;updatePreview();}};
-  group.addEventListener("focusin",preview);
-  group.addEventListener("click",e=>{const b=e.target.closest("button[data-color-value]");if(!b)return;preview();const value=b.dataset.colorValue;if(!Object.prototype.hasOwnProperty.call(colors,value))return;if(!bouquetChange(()=>{state[key]=value;}))updatePreview();});
+  // Do not change workbench height on focus/pointerdown: that can move the
+  // pressed button before pointerup and cancel the click on sticky layouts.
+  group.addEventListener("click",e=>{
+   const b=e.target.closest("button[data-color-value]");if(!b||!group.contains(b))return;
+   const value=b.dataset.colorValue;if(!Object.prototype.hasOwnProperty.call(colors,value))return;
+   if(state.bouquet.length&&!state.wrapped&&!editMode)paperPreview=true;
+   if(!bouquetChange(()=>{state[key]=value;}))updatePreview();
+  });
  }
 }
 function act(e){const b=e.target.closest("button[data-action]");if(!b||b.disabled)return;const {id,action}=b.dataset;let changed=false;const before=M.bouquetSnapshot(state);

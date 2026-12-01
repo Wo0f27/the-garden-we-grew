@@ -56,6 +56,8 @@ def journey(browser,name,width,height,mobile=False,reduce="reduce"):
     page.route(PEACH_GIF,lambda route:route.fulfill(status=200,content_type="image/gif",body=PEACH_FIXTURE))
     page.goto(url,wait_until="networkidle")
     expect(page.locator("#app")).to_be_visible()
+    expect(page.locator(".preview-mark")).to_have_text("V9.6.1 preview")
+    expect(page.locator("select[data-color-id],select#wrap,select#ribbon")).to_have_count(0)
     expect(page.locator(".edition")).to_have_count(0)
     expect(page.locator("#app footer")).to_have_count(0)
     assert page.locator(".navbar-brand").evaluate("el=>{const r=el.getBoundingClientRect(),p=el.parentElement.getBoundingClientRect();return Math.abs((r.left+r.right)-(p.left+p.right))<=2}"), "navbar title not centered"
@@ -224,6 +226,9 @@ def journey(browser,name,width,height,mobile=False,reduce="reduce"):
     assert "rose" in saved(page)["placements"], "pointer move did not commit"
     click(page,"#editPosition")
     click(page,'#wrap button[data-color-value="blush"]')
+    assert saved(page)["wrap"]=="blush", "wrapping swatch click did not commit"
+    expect(page.locator('#wrap button[data-color-value="blush"]')).to_have_attribute("aria-pressed","true")
+    expect(page.locator("#bouquetArt .wrap-left path").first).to_have_attribute("fill","#e3b6bd")
     page.locator("#paperStyle").select_option("botanical")
     page.locator("#ribbonStyle").select_option("long")
     assert not saved(page)["wrapped"]
@@ -392,7 +397,10 @@ def expansion_pilot(browser):
     assert saved(page)["foliagePlacements"]["fol-eucalyptus~2"]!=prior
     click(page,"#editPosition");page.locator("#positionScope").select_option("flowers")
     click(page,'#wrap button[data-color-value="lavender"]');page.locator("#paperStyle").select_option("gingham")
-    click(page,'#ribbon button[data-color-value="wine"]');page.locator("#ribbonStyle").select_option("double");page.locator("#ribbonMaterial").select_option("lace")
+    page.locator('#ribbon button[data-color-value="wine"]').focus()
+    page.keyboard.press("Enter")
+    assert saved(page)["ribbon"]=="wine"
+    page.locator("#ribbonStyle").select_option("double");page.locator("#ribbonMaterial").select_option("lace")
     expect(page.locator("#bouquetArt #paperPattern")).to_have_count(1);expect(page.locator("#bouquetArt #ribbonTexture")).to_have_count(1)
     expect(page.locator('#wrap button[aria-pressed="true"]')).to_have_attribute("data-color-value","lavender")
     expect(page.locator('#ribbon button[aria-pressed="true"]')).to_have_attribute("data-color-value","wine")
