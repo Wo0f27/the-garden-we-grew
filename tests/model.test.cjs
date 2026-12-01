@@ -96,3 +96,15 @@ console.log("Prototype 07 position bounds, exact head inverse, migration, export
  const invalid=M.normalize({...s,arrangement:"invalid",foliagePlacements:{"fol-eucalyptus~2":{angle:999,scale:-1},"fol-fern~9":{angle:0,scale:1}}});assert.equal(invalid.arrangement,"original");assert.deepEqual(invalid.foliagePlacements,{"fol-eucalyptus~2":{angle:58,scale:1}});
  console.log("V9.4 arrangement presets, independent foliage positioning, migration, history and cleanup PASS.");
 }
+
+// V9.5: bounded isolated snapshots, collection persistence, restore gate and malicious input.
+{
+ const s=M.fresh();for(const id of ["rose","lily"]){M.plant(s,id);for(let i=0;i<4;i++)M.water(s,id);M.add(s,id);}M.setStemColor(s,"rose","ivory");M.setFoliage(s,"fern",2);M.setFoliagePlacement(s,"fol-fern~2",{angle:-35,scale:1.3});M.setArrangement(s,"compact");s.ribbonMaterial="lace";M.setWrapped(s,true);
+ const snapshot=M.bouquetSnapshot(s),art=M.bouquetSvg(s,"QA");assert.equal(M.saveCollection(s,"  First bouquet  "),"b1");assert.equal(s.collection[0].name,"First bouquet");assert.deepEqual(s.collection[0].snapshot,snapshot);assert.equal(M.bouquetSvg(M.collectionState(s.collection[0].snapshot),"QA"),art);assert.equal(M.saveCollection(s," "),null);
+ M.setStemColor(s,"rose","red");assert.equal(s.collection[0].snapshot.stemColors.rose,"ivory");assert.equal(M.duplicateCollection(s,"b1","Duplicate"),"b2");assert.equal(M.renameCollection(s,"b2","Renamed"),true);assert.equal(M.renameCollection(s,"b2",""),false);assert.equal(M.restoreCollection(s,"b1"),true);assert.deepEqual(M.bouquetSnapshot(s),snapshot);assert.equal(s.collection.length,2);
+ const reset=M.fresh();reset.collection=s.collection;assert.equal(M.canRestoreCollection(reset,"b1"),false);assert.equal(M.restoreCollection(reset,"b1"),false);assert.deepEqual(reset.plants,{});assert.equal(M.bouquetSvg(M.collectionState(reset.collection[0].snapshot),"QA"),art);
+ assert.deepEqual(M.normalize(JSON.parse(JSON.stringify(s))),s);assert.equal(M.removeCollection(s,"b2"),true);assert.deepEqual(M.bouquetSnapshot(s),snapshot);
+ for(let i=1;i<M.MAX_COLLECTION;i++)assert.ok(M.duplicateCollection(s,"b1","Copy "+i));assert.equal(s.collection.length,30);assert.equal(M.duplicateCollection(s,"b1","Over cap"),null);assert.equal(M.cleanBouquetName("x".repeat(90)).length,60);
+ const corrupt=M.normalize({...s,collection:[{id:"__proto__",name:"bad",snapshot},{id:"b1",name:"valid",snapshot},{id:"b1",name:"duplicate",snapshot},{id:"b2",name:"empty",snapshot:{bouquet:[]}},{id:"b3",name:"nested",snapshot:{...snapshot,collection:[{id:"b4",name:"ignore",snapshot}]}}]});assert.equal(corrupt.collection.length,2);assert.equal(corrupt.collection[1].snapshot.collection,undefined);
+ console.log("V9.5 collection snapshots, exact exports, restore gate, names, capacity and invalid entries PASS.");
+}

@@ -234,6 +234,38 @@ window.GARDEN_TEXT = {
   colorNames: {default:"Original",red:"Red",ivory:"Ivory",yellow:"Yellow",white:"White",coral:"Coral",purple:"Purple",pink:"Pink",lavender:"Lavender",rust:"Rust",lemon:"Lemon",lilac:"Lilac (dyed)",orange:"Orange",blue:"Blue-violet"},
 
   // =====================================================================
+  // V9.5 · SAVED BOUQUETS
+  // =====================================================================
+  collectionOpen: "My bouquet collection",
+  collectionOpenCount: "My bouquet collection ({count})",
+  collectionTitle: "My bouquet collection",
+  collectionIntro: "Keep your favourite arrangements on this device and revisit them whenever you like.",
+  collectionCount: "{count} / {max} saved bouquets",
+  collectionNewLabel: "Name your current bouquet",
+  collectionSave: "Save current bouquet",
+  collectionChoose: "Choose a saved bouquet",
+  collectionDetails: "{count} flower stems",
+  collectionEmpty: "Your collection is waiting for its first bouquet.",
+  collectionRenameLabel: "Bouquet name",
+  collectionRename: "Rename",
+  collectionDuplicate: "Duplicate",
+  collectionRestore: "Restore to workbench",
+  collectionDelete: "Delete",
+  collectionClose: "Back to the greenhouse",
+  collectionCopySuffix: " (copy)",
+  collectionInvalid: "Enter a name or choose an available bouquet.",
+  collectionSaved: "Bouquet saved to your collection.",
+  collectionRenamed: "Bouquet renamed.",
+  collectionDuplicated: "Bouquet duplicated.",
+  collectionDeleted: "Bouquet deleted.",
+  collectionRestored: "Bouquet restored to the workbench.",
+  collectionStorageFailed: "The collection could not be saved on this device.",
+  collectionDeleteConfirm: "Delete this saved bouquet? Your current bouquet will not change.",
+  collectionRestoreConfirm: "Replace the current workbench arrangement with this saved bouquet? You can undo this.",
+  collectionGrowFirst: "Grow the required flowers again before restoring. You can still view or export this bouquet.",
+  collectionResetConfirm: "Clear the growing flowers and current bouquet? Your saved bouquet collection will be kept.",
+
+  // =====================================================================
   // 12 · ACCESSIBILITY DESCRIPTIONS (normally leave these alone)
   // =====================================================================
   pathArtLabel: "A winding garden path leading to a glass greenhouse, with flowers growing beside it",

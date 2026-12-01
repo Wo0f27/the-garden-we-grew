@@ -380,6 +380,7 @@ def expansion_pilot(browser):
     handle.scroll_into_view_if_needed();page.wait_for_timeout(450)
     box=handle.bounding_box();assert box
     x,y=box["x"]+box["width"]/2,box["y"]+box["height"]/2
+    assert page.evaluate("([x,y])=>document.elementFromPoint(x,y)?.closest('[data-handle]')?.dataset.handle",[x,y])=="fol-eucalyptus~2", "selected foliage marker is not the top hit target"
     cdp=context.new_cdp_session(page)
     cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y}]})
     for i in range(1,5): cdp.send("Input.dispatchTouchEvent",{"type":"touchMove","touchPoints":[{"x":x-3*i,"y":y-2*i}]})
@@ -397,11 +398,39 @@ def expansion_pilot(browser):
     page.locator("#bouquetArt").screenshot(path=str(OUT/"v9-floristry.png"),animations="disabled")
     stats=page.evaluate("""()=>{const svg=document.querySelector('#bouquetArt svg'),start=performance.now();for(let i=0;i<20;i++)GardenModel.bouquetSvg(JSON.parse(localStorage.getItem('the-garden-we-grew-v9-preview')),'QA');return {bytes:new TextEncoder().encode(svg.outerHTML).length,paths:svg.querySelectorAll('path').length,avgRenderMs:(performance.now()-start)/20}}""")
     click(page,"#png");expect(page.locator("#savedBouquetImage")).to_be_visible();page.wait_for_function("()=>document.querySelector('#savedBouquetImage').naturalWidth===1200")
-    click(page,"#closeImageDialog");snapshot=saved(page)
+    click(page,"#closeImageDialog")
+    click(page,"#openCollection")
+    expect(page.locator("#collectionDialog")).to_be_visible()
+    page.locator("#collectionNewName").fill("First bouquet");click(page,"#collectionSave")
+    assert saved(page)["collection"][0]["name"]=="First bouquet"
+    first=saved(page)["collection"][0]["snapshot"]
+    expect(page.locator("#collectionPreview")).to_be_visible()
+    click(page,"#collectionDuplicate");assert len(saved(page)["collection"])==2
+    page.locator("#collectionName").fill("Second bouquet");click(page,"#collectionRename")
+    assert saved(page)["collection"][1]["name"]=="Second bouquet"
+    with page.expect_download() as dl: click(page,"#collectionSvg")
+    saved_svg=OUT/"v9-collection.svg";dl.value.save_as(str(saved_svg));assert saved_svg.read_text()==out
+    click(page,"#collectionPng");expect(page.locator("#savedBouquetImage")).to_be_visible();page.wait_for_function("()=>document.querySelector('#savedBouquetImage').naturalWidth===1200")
+    click(page,"#closeImageDialog");expect(page.locator("#collectionDialog")).to_be_visible()
+    click(page,"#closeCollection")
+    page.locator("#wrap").select_option("kraft")
+    assert saved(page)["collection"][0]["snapshot"]==first
+    click(page,"#openCollection");page.locator("#collectionList").select_option("b1")
+    page.once("dialog",lambda d:d.accept());click(page,"#collectionRestore")
+    assert all(saved(page)[k]==v for k,v in first.items())
+    click(page,"#undoBouquet");assert saved(page)["wrap"]=="kraft"
+    click(page,"#redoBouquet");assert saved(page)["wrap"]==first["wrap"]
+    click(page,"#openCollection");page.locator("#collectionList").select_option("b2")
+    page.once("dialog",lambda d:d.accept());click(page,"#collectionDelete");assert len(saved(page)["collection"])==1
+    click(page,"#closeCollection");snapshot=saved(page)
     page.reload(wait_until="networkidle");expect(page.locator("#app")).to_be_visible();assert saved(page)==snapshot
     assert page.evaluate("(key)=>JSON.parse(localStorage.getItem(key))",LEGACY_KEY)==legacy
     page.once("dialog",lambda d:d.accept());click(page,"#reset")
     page.reload(wait_until="networkidle");expect(page.locator("#app")).to_be_visible();assert saved(page)["plants"]=={}
+    assert saved(page)["collection"]==snapshot["collection"]
+    click(page,"#openGate");go(page,"gardenPath","nursery");go(page,"nursery","glassEntrance");click(page,"#glassDoor");click(page,"#openCollection")
+    expect(page.locator("#collectionRestore")).to_be_disabled();expect(page.locator("#collectionSvg")).to_be_enabled();expect(page.locator("#collectionPreview")).to_be_visible()
+    click(page,"#closeCollection");expect(page.locator("#openLetter")).to_be_disabled()
     assert page.evaluate("(key)=>JSON.parse(localStorage.getItem(key))",LEGACY_KEY)==legacy
     assert not errors,errors
     print(json.dumps({"expansion_pilot":"PASS","metrics":stats,"legacy_storage_unchanged":True}),flush=True)
