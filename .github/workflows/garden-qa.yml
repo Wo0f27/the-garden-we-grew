@@ -43,3 +43,16 @@ jobs:
           path: qa-output/
           retention-days: 7
           if-no-files-found: ignore
+      - name: Build isolated local preview package
+        if: success() && github.ref == 'refs/heads/v9-expansion'
+        run: |
+          python -m py_compile preview.py tools/package_preview.py
+          python tools/package_preview.py
+      - name: Retain playable preview package
+        if: success() && github.ref == 'refs/heads/v9-expansion'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Garden-V9-Preview
+          path: preview-output/Garden-V9-Preview.zip
+          retention-days: 14
+          if-no-files-found: error

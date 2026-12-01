@@ -1,0 +1,10 @@
+# V9 release review — 2026-12-01
+
+## Verified baseline
+Expansion commit 1a8a9428ac6e2a2122ac39c8562f064d9e98fea7, QA run [46546622025](https://github.com/Wo0f27/the-garden-we-grew/actions/runs/46546622025), all jobs success. Native Node model suite passed; five complete browser journeys (1280x900 desktop, 390x844 mobile, 320x740 narrow, mobile and desktop normal motion) plus expanded mobile journey passed. No page errors. Previous V9.4 touch drag failure is closed: selected marker hit-target and actual CDP touch drag verified. Collection lifecycle, PNG/SVG exports, restore gate, reset and unchanged legacy fixture verified. 12-stem expanded preview SVG 221646 bytes, 776 paths; mean model SVG generation 0.165 ms in CI, not real-device render or latency. External Peach GIF request mocked in standard journeys; real CDN and native mobile save not verified.
+
+## Additional review
+All 58 full-bloom palette SVGs generated and checked for invalid values. Full 30-entry collection with 12 stems and 16 sprigs round-tripped exactly: 22989 bytes serialized in one synthetic fixture, not a maximum proof. No live user state read. Added actual-render contact-sheet capture of all 58 palettes to CI for human review. No change to production runtime or personalized copy in this commit. No visual refinements claimed: screenshots still need inspection. Actual device and cross-browser testing remain open.
+
+## Preview package
+Added loopback-only Python 3 launcher and Windows command file, allowlisted ZIP packaging and SHA256 manifest, and preview/review instructions. No external runtime dependency added. Workflow creates downloadable package only after successful CI on v9-expansion. ZIP has not yet been built by CI at report time. Source archive already playable via launcher once checked out. No public preview hosting or production merge; explicit approval required for separate hosted preview, preserve live state and review mobile before release. Main remains pinned to 6245f712d34ed96200ab8f7ad47643395b710a79.

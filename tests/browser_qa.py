@@ -436,6 +436,23 @@ def expansion_pilot(browser):
     print(json.dumps({"expansion_pilot":"PASS","metrics":stats,"legacy_storage_unchanged":True}),flush=True)
     context.close()
 
+def catalog_review(browser):
+    """Capture actual generated artwork for human inspection; no external images."""
+    context=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce")
+    page=context.new_page()
+    page.goto(url,wait_until="networkidle")
+    expect(page.locator("#app")).to_be_visible()
+    entries=page.evaluate("""()=>{const M=GardenModel,c=GARDEN_TEXT;return M.species.flatMap(id=>M.colorOptions(id).map(color=>({species:id,name:c.flowers[id].name,color:c.colorNames[color]||color,art:M.potSvg({id,seed:M.seedFor(id),stage:4,color})})));}""")
+    assert len(entries)==58 and len({e["species"] for e in entries})==18
+    page.set_content("""<!doctype html><html><head><meta charset="utf-8"><style>body{font:16px Georgia,serif;background:#f7f0e5;color:#435944;margin:24px}h1{font-size:24px}main{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.specimen{background:#fffaf0;border:1px solid #cdbda7;border-radius:8px;text-align:center;padding:8px}.specimen svg{display:block;width:100%;height:174px}.specimen strong,.specimen span{display:block}.specimen span{font-size:13px;margin-top:4px}</style></head><body><h1>V9 botanical palette review</h1><main></main></body></html>""")
+    for start in range(0,len(entries),18):
+        batch=entries[start:start+18]
+        page.evaluate("""entries=>{const main=document.querySelector('main');main.replaceChildren();for(const entry of entries){const item=document.createElement('article');item.className='specimen';const art=document.createElement('div');art.innerHTML=entry.art;const title=document.createElement('strong');title.textContent=entry.name;const label=document.createElement('span');label.textContent=entry.color;item.append(art,title,label);main.append(item);}}""",batch)
+        expect(page.locator(".specimen svg")).to_have_count(len(batch))
+        page.screenshot(path=str(OUT/("v9-palette-review-%02d.png"%(start//18+1))),full_page=True,animations="disabled")
+    context.close()
+    print("Visual review artifacts: 18 species / 58 palettes captured.",flush=True)
+
 try:
     with sync_playwright() as p:
         chrome=os.environ.get("GARDEN_QA_CHROME")
@@ -445,6 +462,7 @@ try:
         journey(browser,"normal-motion",390,844,True,"no-preference")
         journey(browser,"desktop-normal-motion",1280,900,False,"no-preference")
         expansion_pilot(browser)
+        catalog_review(browser)
         browser.close()
     print("Browser QA PASS; screenshots and exports:",OUT,flush=True)
 finally:
